@@ -6,7 +6,6 @@ Independent Home Assistant custom integration for Bestway smart spas. Cloud comp
 
 <!-- MARKDOWN FOR GITHUB -->
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Estcool9&repository=SpaLink&category=integration)
-[![Start configuration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=spalink_bestway)
 [![Validation](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml/badge.svg)](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml)
 
 ## Features
