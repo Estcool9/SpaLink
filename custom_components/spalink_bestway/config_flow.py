@@ -104,7 +104,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     **self._account,
                     CONF_PRODUCT_KEY: device["product_key"],
                     CONF_MAC: device["mac"],
-                    CONF_USE_LOCAL_LAN: False,
+                    CONF_USE_LOCAL_LAN: supports_local_lan(device["product_key"]),
                     "device_name": user_input["device_name"],
                 },
             )

@@ -277,6 +277,8 @@ class BestwayLocalAPI:
     @staticmethod
     def _verify(key: str, requested: Any, status: dict[str, Any]) -> bool:
         actual = status.get(key)
+        if actual is None:
+            return False
         if key in ("heater_state", "filter_state"):
             return bool(actual) == bool(requested)
         if key == "wave_state":
@@ -296,7 +298,7 @@ class BestwayLocalAPI:
         with self._lock:
             sock = self._connect_and_login()
             try:
-                self._read_info(sock)
+                # Firmware metadata is optional and must never block a write.
                 raw = self._read_raw_status(sock)
                 before = self._normalise(raw).get(key)
                 attr_id, values = self._encode_value(key, value, raw)
