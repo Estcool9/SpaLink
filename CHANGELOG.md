@@ -3,7 +3,7 @@
 ## 0.1.0 — first public release
 
 - Five primary controls: power, filter, Hydrojet, thermostat and bubbles selector.
-- Remove duplicate/unsupported sensors and controls with registry migration.
+- Remove duplicate/unsupported sensors and controls with registry migration, including idempotent upgrades from beta.2.
 - Add status latency, last successful sync, connection health and refresh diagnostics.
 - Confirm cloud commands against reported status with bounded read-only retries; never replay an uncertain write.
 - Fix thermostat turn-on/off actions and model-specific bubble selection.
