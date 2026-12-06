@@ -1,19 +1,15 @@
 import logging
 
 from homeassistant.components.switch import SwitchEntity
-from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN
-import asyncio
 
 _LOGGER = logging.getLogger(__name__)
 
 SWITCH_TYPES = [
     ("power_state", "Spa Power"),
     ("filter_state", "Filter"),
-    ("heater_state", "Heater"),
     ("hydrojet_state", "Hydrojet"),
-    ("wave_state", "Bubbles / Wave"),
 ]
 
 
@@ -39,6 +35,7 @@ class BestwaySpaSwitch(CoordinatorEntity, SwitchEntity):
         self._attr_translation_placeholders = {"name": f"{title} {name}"}
         self._attr_unique_id = f"{device_id}_{key}"
         self._device_id = device_id
+        self._attr_icon = {"power_state": "mdi:power", "filter_state": "mdi:filter-variant", "hydrojet_state": "mdi:water-pump"}[key]
 
     @property
     def device_info(self):
@@ -49,60 +46,17 @@ class BestwaySpaSwitch(CoordinatorEntity, SwitchEntity):
         state = self.coordinator.data.get(self._key)
         if state is None:
             return None
-        if getattr(self._api, "is_local", False):
-            if self._key in ("filter_state", "heater_state", "wave_state"):
-                return state not in (None, 0)
-            return state == 1
-        if self._key == "filter_state":
-            return state == 2
-        if self._key == "heater_state":
-            return state != 0
-        if self._key == "wave_state":
-            return state != 0
-        return state == 1
+        try:
+            return bool(int(state))
+        except (TypeError, ValueError):
+            return None
 
     @property
-    def extra_state_attributes(self):
-        if self._key == "wave_state":
-            wave_state = self.coordinator.data.get("wave_state")
-            if wave_state is None:
-                mode = "unknown"
-            elif wave_state == 0:
-                mode = "off"
-            elif getattr(self._api, "is_local", False):
-                mode = "L1" if wave_state <= 40 else "L2"
-            elif wave_state == 100:
-                mode = "L1"
-            else:
-                mode = "L2"
-            return {"bubble_level": mode, "wave_state_value": wave_state}
-        return {}
+    def available(self):
+        return super().available and self.coordinator.data.get(self._key) is not None
 
     async def _set_switch_state(self, requested: int) -> None:
-        """Send a state request and only refresh after it was accepted."""
-        result = await self._api.set_state(self._key, requested)
-        if result is False:
-            # The LAN backend returns False when the controller ACKs a write but
-            # the requested value never appears in a subsequent status frame.
-            raise HomeAssistantError(
-                f"Bestway did not confirm {self._key}={requested}; check the spa and integration logs"
-            )
-        if getattr(self._api, "is_local", False) and isinstance(result, dict):
-            # Use the same LAN status frame that confirmed the command. Do not
-            # immediately poll again: the controller can briefly return its
-            # previous shadow value and cause a visible ON -> OFF -> ON flicker.
-            self.coordinator.async_set_updated_data(result)
-        else:
-            if not getattr(self._api, "is_local", False):
-                # The cloud endpoint can take a moment to publish its shadow update.
-                await asyncio.sleep(2)
-            await self.coordinator.async_request_refresh()
-        _LOGGER.debug(
-            "Bestway %s requested=%s observed=%s",
-            self._key,
-            requested,
-            self.coordinator.data.get(self._key),
-        )
+        await self.coordinator.async_command(self._key, requested)
 
     async def async_turn_on(self):
         await self._set_switch_state(1)

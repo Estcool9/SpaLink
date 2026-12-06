@@ -1,5 +1,3 @@
-from datetime import timedelta
-import asyncio
 import logging
 
 from homeassistant.components.climate import ClimateEntity
@@ -32,7 +30,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
     has_entity_name = True
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
-    _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
+    _attr_supported_features = (ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON | ClimateEntityFeature.TURN_OFF)
+    _attr_icon = "mdi:hot-tub"
 
     def __init__(self, coordinator, api, title, device_id, hass):
         super().__init__(coordinator)
@@ -44,9 +43,7 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
         self.hass = hass
         # The local Hydrojet Pro datapoint stores whole degrees only.
         # Keep the original cloud API granularity for non-local entries.
-        self._attr_target_temperature_step = (
-            1 if getattr(api, "is_local", False) or getattr(api, "v01", False) else 0.5
-        )
+        self._attr_target_temperature_step = 1
 
     @property
     def device_info(self):
@@ -111,32 +108,23 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
             return HVACAction.HEATING
         return None  # other controller phases are not independently validated
 
-    async def _apply_write_result(self, result, description):
-        if result is False:
-            raise HomeAssistantError(f"Bestway did not confirm {description}")
-        if getattr(self._api, "is_local", False) and isinstance(result, dict):
-            self.coordinator.async_set_updated_data(result)
-        else:
-            if not getattr(self._api, "is_local", False):
-                await asyncio.sleep(2)
-            await self.coordinator.async_request_refresh()
-
     async def async_set_temperature(self, **kwargs):
         temperature = kwargs.get("temperature")
         if temperature is not None:
-            temperature = int(round(temperature)) if getattr(self._api, "is_local", False) else int(temperature)
-            result = await self._api.set_state("temperature_setting", temperature)
-            await self._apply_write_result(
-                result, "the requested target temperature"
-            )
+            value = int(round(temperature))
+            if not self.min_temp <= value <= self.max_temp:
+                raise HomeAssistantError("Requested temperature is outside the spa limits")
+            await self.coordinator.async_command("temperature_setting", value)
+        if kwargs.get("hvac_mode") is not None:
+            await self.async_set_hvac_mode(kwargs["hvac_mode"])
 
     async def async_set_hvac_mode(self, hvac_mode):
-        if hvac_mode == HVACMode.HEAT:
-            result = await self._api.set_state("heater_state", 1)
-            await self._apply_write_result(result, "heater ON")
-        elif hvac_mode == HVACMode.OFF:
-            result = await self._api.set_state("heater_state", 0)
-            await self._apply_write_result(result, "heater OFF")
+        if hvac_mode not in self.hvac_modes:
+            raise HomeAssistantError("Unsupported spa HVAC mode")
+        await self.coordinator.async_command("heater_state", int(hvac_mode == HVACMode.HEAT))
 
+    async def async_turn_on(self):
+        await self.async_set_hvac_mode(HVACMode.HEAT)
 
-__all__ = ["async_setup_entry"]
+    async def async_turn_off(self):
+        await self.async_set_hvac_mode(HVACMode.OFF)

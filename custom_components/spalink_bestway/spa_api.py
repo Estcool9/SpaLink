@@ -17,18 +17,20 @@ def _unwrap_shadow(raw_data):
         return {}
 
     if "state" in raw_data:
+        if not isinstance(raw_data["state"], dict):
+            return {}
         if "reported" in raw_data["state"]:
             device_state = raw_data["state"]["reported"]
             _LOGGER.debug("Found reported state: %s", device_state)
         elif "desired" in raw_data["state"]:
-            device_state = raw_data["state"]["desired"]
-            _LOGGER.debug("Found desired state: %s", device_state)
+            # Desired state is not confirmation from the controller.
+            device_state = {}
         else:
             device_state = raw_data["state"]
             _LOGGER.debug("Found state object: %s", device_state)
     else:
         device_state = raw_data
-    return device_state
+    return device_state if isinstance(device_state, dict) else {}
 
 
 def normalize_shadow(raw_data):
@@ -129,7 +131,7 @@ def _normalize_v01(state):
         "temperature_unit": None if tunit is None else (0 if _int_or_none(tunit) == 0 else 1),
         "water_temperature": _int_or_none(state.get("Tnow")),
         "warning": None,
-        "error_code": ",".join(errors) if errors else 0,
+        "error_code": ",".join(errors) if errors else (0 if any(k in state for k in _E_CODE_KEYS[:-1]) else None),
         "hydrojet_state": None if state.get("jet") is None else int(bool(state.get("jet"))),
         "is_online": True,
     }
@@ -341,7 +343,7 @@ class BestwayAccountAPI:
 
     async def get_status(self):
         result = await self._request("GET", f"app/device/shadow/{self.product_key}/{self.mac}")
-        _LOGGER.debug("Full API response: %s", result)
+        _LOGGER.debug("Bestway cloud status response received")
         data = result.get("data")
         self.v01 = _is_v01_shadow(_unwrap_shadow(data))
         return normalize_shadow(data)
@@ -358,9 +360,9 @@ class BestwayAccountAPI:
 
         # "data" MUST be a JSON string: an object returns 200 and does nothing.
         payload = _envelope(json.dumps({key: value}, separators=(",", ":")))
-        _LOGGER.debug("Sending set_state payload: %s", payload)
+        _LOGGER.debug("Sending spa control request")
         response = await self._request("POST", f"app/device/control/{self.product_key}/{self.mac}", payload)
-        _LOGGER.debug("set_state response: %s", response)
+        _LOGGER.debug("Bestway cloud control response received")
         return response
 
 
@@ -458,19 +460,19 @@ class BestwaySpaAPI:
             "product_id": self.product_id
         }
 
-        _LOGGER.debug("Sending get_status payload: %s", payload)
+        _LOGGER.debug("Requesting legacy spa status")
 
         async with self.session.post(
             f"{self.BASE_URL}/api/device/thing_shadow/",
             headers=self._generate_auth_headers(),
             json=payload,
-            ssl=False
+            timeout=aiohttp.ClientTimeout(total=20)
         ) as resp:
             data = await resp.json()
-            _LOGGER.debug("Full API response: %s", data)
+            _LOGGER.debug("Legacy spa status response received")
 
             raw_data = data.get("data", {})
-            _LOGGER.debug("Raw data from API: %s", raw_data)
+
 
             return normalize_shadow(raw_data)
 
@@ -490,14 +492,14 @@ class BestwaySpaAPI:
             }
         }
 
-        _LOGGER.debug("Sending set_state payload: %s", payload)
+        _LOGGER.debug("Sending spa control request")
 
         async with self.session.post(
             f"{self.BASE_URL}/api/device/command/",
             headers=self._generate_auth_headers(),
             json=payload,
-            ssl=False
+            timeout=aiohttp.ClientTimeout(total=20)
         ) as resp:
             response = await resp.json()
-            _LOGGER.debug("set_state response: %s", response)
+            _LOGGER.debug("Bestway cloud control response received")
             return response
