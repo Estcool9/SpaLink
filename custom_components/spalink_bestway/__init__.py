@@ -130,9 +130,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if entity.domain == "sensor" and key in SENSOR_KEYS:
             uid = f"{entry.entry_id}_{key}"
             existing = registry.async_get_entity_id("sensor", DOMAIN, uid)
-            if existing is None or existing == entity.entity_id:
+            if existing is None:
                 changes["new_unique_id"] = uid
-            else:
+            elif existing != entity.entity_id:
                 _LOGGER.warning("SpaLink migration found a duplicate sensor; keeping both registry records")
                 continue
         registry.async_update_entity(entity.entity_id, **changes)

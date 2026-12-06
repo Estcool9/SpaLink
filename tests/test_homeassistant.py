@@ -39,6 +39,18 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         devices.async_update_device.assert_called_once_with('target',sw_version=None)
         hass.config_entries.async_update_entry.assert_called_once_with(entry,version=3)
 
+    async def test_schema2_migration_does_not_reassign_same_unique_id(self):
+        entry = NS(entry_id='entry',title='Spa test',data={},version=2)
+        target = NS(id='target',area_id=None,name_by_user=None)
+        entity = NS(platform=integration.DOMAIN,domain='sensor',translation_key='error_code',entity_id='sensor.error',device_id='target')
+        registry = Mock(); registry.async_get_entity_id.return_value='sensor.error'
+        devices = Mock(); devices.async_get_or_create.return_value=target
+        hass=Mock()
+        with patch.object(integration.er,'async_get',return_value=registry), patch.object(integration.dr,'async_get',return_value=devices), patch.object(integration.er,'async_entries_for_config_entry',return_value=[entity]):
+            self.assertTrue(await integration.async_migrate_entry(hass,entry))
+        registry.async_update_entity.assert_called_once_with('sensor.error',device_id='target')
+        hass.config_entries.async_update_entry.assert_called_once_with(entry,version=3)
+
     async def test_common_device(self):
         entry = NS(entry_id='entry',title='Spa test',data={'product_key':HYDROJET_PRO_PRODUCT_KEY})
         self.assertEqual(ConfigFlow.VERSION,3)
