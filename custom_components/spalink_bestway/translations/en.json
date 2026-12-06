@@ -73,27 +73,8 @@
       "filter_state": {
         "name": "Filter"
       },
-      "heater_state": {
-        "name": "Heater"
-      },
       "hydrojet_state": {
         "name": "Hydrojet"
-      },
-      "wave_state": {
-        "name": "Bubbles / Wave",
-        "state_attributes": {
-          "bubble_level": {
-            "name": "Bubble Level"
-          },
-          "wave_state_value": {
-            "name": "Wave State Value"
-          }
-        }
-      }
-    },
-    "number": {
-      "temperature_setting": {
-        "name": "Target Temperature"
       }
     },
     "select": {
@@ -102,38 +83,30 @@
       }
     },
     "sensor": {
-      "water_temperature": {
-        "name": "Water Temperature"
-      },
       "is_online": {
-        "name": "Connection Status"
-      },
-      "temperature_unit": {
-        "name": "Temperature Unit"
-      },
-      "warning": {
-        "name": "Warning"
+        "name": "Connection",
+        "state": {
+          "reachable": "Reachable",
+          "unreachable": "Unreachable",
+          "device_offline": "Spa offline"
+        }
       },
       "error_code": {
         "name": "Error Code"
       },
-      "hydrojet_state": {
-        "name": "Hydrojet"
-      },
       "connect_type": {
         "name": "Connection Type"
       },
-      "wifi_version": {
-        "name": "WiFi Version"
+      "latency_ms": {
+        "name": "Status request latency"
       },
-      "ota_status": {
-        "name": "OTA Status"
-      },
-      "mcu_version": {
-        "name": "MCU Version"
-      },
-      "trd_version": {
-        "name": "TRD Version"
+      "last_successful_poll": {
+        "name": "Last successful sync"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Refresh spa status"
       }
     }
   },

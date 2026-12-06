@@ -1,4 +1,4 @@
-name: Publish beta release
+name: Publish validated release
 on:
   workflow_dispatch:
 permissions:
@@ -17,6 +17,11 @@ jobs:
       - run: python -m compileall -q custom_components
       - run: test -f custom_components/spalink_bestway/brand/icon.png
       - uses: home-assistant/actions/hassfest@master
+      - uses: hacs/action@main
+        with:
+          category: integration
+      - name: Run HA runtime tests
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint python ghcr.io/home-assistant/home-assistant:2026.12.0 -m unittest discover -s tests -v
   publish:
     needs: validate
     runs-on: ubuntu-latest
@@ -24,14 +29,14 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Publish prerelease matching manifest
+      - name: Publish release matching manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           version="$(python -c 'import json; print(json.load(open("custom_components/spalink_bestway/manifest.json"))["version"])')"
-          case "$version" in *-beta.*) ;; *) echo "Only beta releases are supported by this workflow"; exit 1 ;; esac
+          case "$version" in *-beta.*) flags=--prerelease ;; *) flags=--latest ;; esac
           if gh release view "v$version" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite"; exit 1
           fi
-          gh release create "v$version" --target "$GITHUB_SHA" --prerelease --title "SpaLink v$version" --notes-file CHANGELOG.md
+          gh release create "v$version" --target "$GITHUB_SHA" "$flags" --title "SpaLink v$version" --notes-file CHANGELOG.md

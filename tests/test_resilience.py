@@ -59,3 +59,17 @@ class RegressionTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             api._set_state_sync('filter_state',0)
         self.assertEqual(api._connect_and_login.call_count,1)
+
+    def test_desired_is_not_reported(self):
+        data=cloud.normalize_shadow({'state':{'desired':{'power_state':1}}})
+        self.assertIsNone(data['power_state'])
+        self.assertIsNone(cloud.normalize_shadow({'state':None})['power_state'])
+
+    def test_v01_fault_information(self):
+        self.assertIsNone(cloud.normalize_shadow({'Tnow':34})['error_code'])
+        self.assertEqual(cloud.normalize_shadow({'Tnow':34,'E08':0})['error_code'],0)
+        self.assertEqual(cloud.normalize_shadow({'Tnow':34,'E08':1})['error_code'],'E08')
+
+    def test_missing_lan_value_is_not_confirmation(self):
+        self.assertFalse(local.BestwayLocalAPI._verify('filter_state',0,{}))
+        self.assertFalse(local.BestwayLocalAPI._verify('heater_state',0,{'heater_state':None}))

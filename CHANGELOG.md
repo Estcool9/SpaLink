@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0 — first public release
+
+- Five primary controls: power, filter, Hydrojet, thermostat and bubbles selector.
+- Remove duplicate/unsupported sensors and controls with registry migration.
+- Add status latency, last successful sync, connection health and refresh diagnostics.
+- Confirm cloud commands against reported status with bounded read-only retries; never replay an uncertain write.
+- Fix thermostat turn-on/off actions and model-specific bubble selection.
+- Redacted diagnostics export and correct firmware metadata.
+- Prefer LAN for new validated Hydrojet Pro entries; preserve existing configuration preferences.
+- Avoid optional firmware reads on actuator commands, never confirm absent values, and reduce sensitive logging.
+- Simplify Marketplace README badge.
+
 ## 0.1.0-beta.2
 
 - Unify all entities under one named spa device; migrate existing sensor registry IDs and remove obsolete reminder entities.
