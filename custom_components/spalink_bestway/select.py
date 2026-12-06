@@ -32,14 +32,7 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._device_id)},
-            "translation_key": self._attr_translation_key,
-            "translation_placeholders": self._attr_translation_placeholders,
-            "manufacturer": "Bestway",
-            "model": "Spa",
-            "sw_version": self.hass.data[DOMAIN].get("manifest_version", "unknown"),
-        }
+        return self.hass.data[DOMAIN][self._device_id]["device_info"]
 
     @property
     def current_option(self):

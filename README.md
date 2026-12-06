@@ -18,6 +18,8 @@ Independent Home Assistant custom integration for Bestway smart spas. Cloud comp
 - Local writes require ACK and status read-back. Uncertain writes are never automatically replayed.
 - Thermostat, target temperature, water temperature, filtration, heating, bubbles, Hydrojet and supported diagnostic entities.
 - French and English configuration.
+- One Home Assistant device per spa, with stable entity identifiers and grouped diagnostic sensors.
+- No filter or chlorine reminder entities; use Home Assistant automations if desired.
 
 ## Installation — Home Assistant Marketplace (2026.11+)
 
@@ -32,6 +34,10 @@ SpaLink is an independent community integration, currently in beta. It is not ye
 ## Installation en français
 
 Dans Home Assistant 2026.11 ou supérieur : **Paramètres → Marketplace → Ajouter depuis un lien**. Saisissez `https://github.com/Estcool9/SpaLink`, ouvrez la fiche SpaLink et installez la version bêta si souhaité. Configurez votre compte Bestway dans Appareils et services. Activez le LAN uniquement pour le modèle Hydrojet Pro compatible. Ne laissez pas l'ancienne intégration piloter le même spa simultanément.
+
+## Updating from SpaLink beta.1
+
+The beta.2 migration merges the duplicate device records and removes four obsolete maintenance reminder entities. Existing control and sensor entity IDs are retained where possible. Update from the Marketplace, then restart if requested; no reconfiguration is needed.
 
 ## Migration from New Bestway Spa
 

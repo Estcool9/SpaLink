@@ -3,7 +3,7 @@ import asyncio
 import logging
 
 from homeassistant.components.climate import ClimateEntity
-from homeassistant.components.climate.const import ClimateEntityFeature, HVACMode
+from homeassistant.components.climate.const import ClimateEntityFeature, HVACAction, HVACMode
 from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -45,19 +45,12 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
         # The local Hydrojet Pro datapoint stores whole degrees only.
         # Keep the original cloud API granularity for non-local entries.
         self._attr_target_temperature_step = (
-            1 if getattr(api, "is_local", False) else 0.5
+            1 if getattr(api, "is_local", False) or getattr(api, "v01", False) else 0.5
         )
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._device_id)},
-            "translation_key": self._attr_translation_key,
-            "translation_placeholders": self._attr_translation_placeholders,
-            "manufacturer": "Bestway",
-            "model": "Spa",
-            "sw_version": self.hass.data[DOMAIN].get("manifest_version", "unknown"),
-        }
+        return self.hass.data[DOMAIN][self._device_id]["device_info"]
 
     @property
     def native_current_temperature(self):
@@ -92,7 +85,9 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
         power_state = self.coordinator.data.get("power_state")
         _LOGGER.debug("Heater state: %s, Power state: %s", heater_state, power_state)
 
-        if heater_state is None or power_state != 1:
+        if heater_state is None or power_state is None:
+            return None
+        if power_state != 1:
             return HVACMode.OFF
 
         is_heating = heater_state != 0
@@ -100,6 +95,21 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
             "Heater is actively heating (state %s): %s", heater_state, is_heating
         )
         return HVACMode.HEAT if is_heating else HVACMode.OFF
+
+    @property
+    def hvac_action(self):
+        """Expose target-reached separately from active heating."""
+        mode = self.hvac_mode
+        state = self.coordinator.data.get("heater_state")
+        if mode is None:
+            return None
+        if mode == HVACMode.OFF:
+            return HVACAction.OFF
+        if state == 4:
+            return HVACAction.IDLE
+        if state == 3:
+            return HVACAction.HEATING
+        return None  # other controller phases are not independently validated
 
     async def _apply_write_result(self, result, description):
         if result is False:
@@ -123,8 +133,7 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
     async def async_set_hvac_mode(self, hvac_mode):
         if hvac_mode == HVACMode.HEAT:
             result = await self._api.set_state("heater_state", 1)
-            if getattr(self._api, "is_local", False):
-                await self._apply_write_result(result, "heater ON")
+            await self._apply_write_result(result, "heater ON")
         elif hvac_mode == HVACMode.OFF:
             result = await self._api.set_state("heater_state", 0)
             await self._apply_write_result(result, "heater OFF")

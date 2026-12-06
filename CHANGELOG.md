@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta.2
+
+- Unify all entities under one named spa device; migrate existing sensor registry IDs and remove obsolete reminder entities.
+- Remove filter and chlorine reminders and reset buttons.
+- Fix cloud thermostat heat refresh, show known heating/idle phases, improve diagnostics.
+- Preserve beta.1 settings and existing entity IDs where possible.
+
 ## 0.1.0-beta.1
 
 - Independent integration domain and HACS metadata.

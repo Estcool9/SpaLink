@@ -29,18 +29,11 @@ class BestwaySpaTargetTemperature(CoordinatorEntity, NumberEntity):
         self._device_id = device_id
         self._attr_device_class = "temperature"
         # Hydrojet_Pro's local datapoint stores Tset as an integer uint8.
-        self._attr_native_step = 1 if getattr(api, "is_local", False) else 0.5
+        self._attr_native_step = 1 if getattr(api, "is_local", False) or getattr(api, "v01", False) else 0.5
 
     @property
     def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self._device_id)},
-            "translation_key": self._attr_translation_key,
-            "translation_placeholders": self._attr_translation_placeholders,
-            "manufacturer": "Bestway",
-            "model": "Spa",
-            "sw_version": self.hass.data[DOMAIN].get("manifest_version", "unknown"),
-        }
+        return self.hass.data[DOMAIN][self._device_id]["device_info"]
 
     @property
     def native_value(self):

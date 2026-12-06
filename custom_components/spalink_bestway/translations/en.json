@@ -61,14 +61,6 @@
     }
   },
   "entity": {
-    "button": {
-      "filter_last_change": {
-        "name": "Reset Days Since Filter"
-      },
-      "chlorine_last_add": {
-        "name": "Reset Days Since Chlorine"
-      }
-    },
     "climate": {
       "thermostat": {
         "name": "Thermostat"
@@ -110,12 +102,6 @@
       }
     },
     "sensor": {
-      "filter_last_change": {
-        "name": "Days Since Filter"
-      },
-      "chlorine_last_add": {
-        "name": "Days Since Chlorine"
-      },
       "water_temperature": {
         "name": "Water Temperature"
       },
