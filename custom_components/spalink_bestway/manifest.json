@@ -1,15 +1,18 @@
 {
   "domain": "spalink_bestway",
   "name": "SpaLink for Bestway",
+  "categories": [
+    "water.pools_spas"
+  ],
   "codeowners": [
     "@Estcool9"
   ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/Estcool9/SpaLink",
+  "integration_type": "device",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/Estcool9/SpaLink/issues",
   "requirements": [],
-  "version": "0.1.0-beta.1",
-  "integration_type": "device"
+  "version": "0.1.0-beta.1"
 }

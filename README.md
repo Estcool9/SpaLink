@@ -1,8 +1,12 @@
 # SpaLink for Bestway
 
+<p align="center"><img src="custom_components/spalink_bestway/brand/icon.png" alt="SpaLink" width="120"></p>
+
 Independent Home Assistant custom integration for Bestway smart spas. Cloud compatibility with the Bestway Connect account gateway (V01 and V02), plus experimental local Gizwits LAN control on the validated Hydrojet Pro model.
 
-[![Open HACS repository](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Estcool9&repository=SpaLink&category=integration)
+<!-- MARKDOWN FOR GITHUB -->
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Estcool9&repository=SpaLink&category=integration)
+[![Start configuration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=spalink_bestway)
 [![Validation](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml/badge.svg)](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml)
 
 ## Features
@@ -15,14 +19,19 @@ Independent Home Assistant custom integration for Bestway smart spas. Cloud comp
 - Thermostat, target temperature, water temperature, filtration, heating, bubbles, Hydrojet and supported diagnostic entities.
 - French and English configuration.
 
-## Installation (HACS custom repository)
+## Installation — Home Assistant Marketplace (2026.11+)
 
-1. Open HACS > Integrations > Custom repositories. Add `https://github.com/Estcool9/SpaLink` as an Integration, then download SpaLink for Bestway (enable prereleases for beta builds).
-2. Restart Home Assistant, then Settings > Devices & services > Add integration > SpaLink for Bestway.
-3. Sign in, choose the spa, and enable local LAN in Configure only for the supported Hydrojet Pro.
-4. Check the connection type and verify status before operating equipment.
+1. In Home Assistant, open **Settings → Marketplace** and select **Add from link**. Connect GitHub if prompted.
+2. Enter `https://github.com/Estcool9/SpaLink`, choose Integration if asked, then open SpaLink for Bestway and select Install. Enable prereleases for beta builds if needed.
+3. Follow the setup prompt or open Settings → Devices & services → Add integration → SpaLink for Bestway. Restart only if Home Assistant requests it.
+4. Sign in, choose the spa, and enable local LAN in Configure only for the supported Hydrojet Pro.
+5. Check the connection type and verify status before operating equipment.
 
-This is not yet a default HACS catalog listing or a Home Assistant Core integration. Availability requires independent review. This beta is not a replacement for the manufacturer's safety controls.
+SpaLink is an independent community integration, currently in beta. It is not yet listed by default in the Marketplace catalog; you can add it from its link. It is not built into Core, audited or supported by the Home Assistant project. Older HACS installs can use the custom repository route if their Home Assistant version meets the manifest requirements. This integration is not a replacement for the manufacturer's safety controls.
+
+## Installation en français
+
+Dans Home Assistant 2026.11 ou supérieur : **Paramètres → Marketplace → Ajouter depuis un lien**. Saisissez `https://github.com/Estcool9/SpaLink`, ouvrez la fiche SpaLink et installez la version bêta si souhaité. Configurez votre compte Bestway dans Appareils et services. Activez le LAN uniquement pour le modèle Hydrojet Pro compatible. Ne laissez pas l'ancienne intégration piloter le même spa simultanément.
 
 ## Migration from New Bestway Spa
 
