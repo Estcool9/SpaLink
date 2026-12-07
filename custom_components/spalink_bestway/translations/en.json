@@ -4,10 +4,11 @@
     "step": {
       "user": {
         "title": "SpaLink for Bestway",
-        "description": "How do you want to sign in?",
+        "description": "Choose how to connect to your spa.",
         "menu_options": {
           "account": "Bestway Connect account (email + password)",
-          "legacy": "Legacy: visitor IDs captured with a proxy"
+          "legacy": "Legacy: visitor IDs captured with a proxy",
+          "local": "Local network (no Bestway account)"
         }
       },
       "account": {
@@ -47,6 +48,29 @@
           "api_host": "API host",
           "location": "Location"
         }
+      },
+      "local": {
+        "title": "Discover a local spa",
+        "description": "Your Hydrojet Pro must already be connected to Wi-Fi. Leave blank for discovery, or enter its local IPv4 address. No Bestway account required.",
+        "data": {
+          "local_ip": "Spa IPv4 address (optional)"
+        }
+      },
+      "local_device": {
+        "title": "Choose a discovered spa",
+        "description": "Only supported models identified on the network are offered. A read-only validation is performed before setup.",
+        "data": {
+          "mac": "Spa",
+          "device_name": "Spa name"
+        }
+      },
+      "reconfigure": {
+        "title": "Switch to LAN-only mode",
+        "description": "Confirm to remove Bestway credentials from this configuration and disable cloud access. Existing entities are retained. Returning to cloud requires a new account setup. Leave the address blank for discovery.",
+        "data": {
+          "local_ip": "Spa IPv4 address (optional)",
+          "confirm_local_only": "Confirm LAN-only mode"
+        }
       }
     },
     "error": {
@@ -54,11 +78,19 @@
       "cannot_connect": "Failed to connect",
       "no_devices": "No spa found on this account (all regions tried). Open the Bestway Connect app logged in with this same account and check you can control the spa; if it is missing, share it with this account, then try again.",
       "unknown": "Unknown error",
-      "spa_not_found": "The configured spa is no longer on this account."
+      "spa_not_found": "The configured spa is no longer on this account.",
+      "invalid_local_ip": "Enter a valid private IPv4 address.",
+      "no_local_spas": "No supported Hydrojet Pro found. Check Wi-Fi and try its IP address.",
+      "same_spa_not_found": "The configured spa was not found. No changes were made.",
+      "local_confirmation_required": "Confirm removal of cloud credentials to continue."
     },
     "abort": {
       "already_configured": "This spa is already configured.",
-      "reauth_successful": "Sign-in updated."
+      "reauth_successful": "Sign-in updated.",
+      "lan_unsupported": "The validated local protocol is not supported on this model.",
+      "invalid_device_identity": "Invalid spa identity.",
+      "local_no_reauth": "This local configuration does not require an account.",
+      "reconfigure_successful": "Local configuration updated."
     }
   },
   "entity": {
@@ -121,7 +153,7 @@
     "step": {
       "init": {
         "title": "Connection and polling",
-        "description": "Choose LAN for a supported Hydrojet Pro, optionally with a read-only cloud fallback. Minimum polling interval is 15 s for LAN and 30 s for cloud.",
+        "description": "Adjust polling. Compatible account-based setups can also select LAN and read-only cloud fallback. Account-free setups remain LAN-only.",
         "data": {
           "use_local_lan": "Enable local LAN control",
           "cloud_read_only_fallback": "Read-only cloud fallback",

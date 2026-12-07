@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0-beta.1 — account-free LAN setup
+
+- New local setup without a Bestway account, with automatic discovery or private IPv4 address.
+- Strict discovery response parsing and exact Hydrojet Pro product identity; only enabled HA network adapters used for broadcast targets.
+- Local-only runtime does not create an HTTP session, cloud client or token.
+- Revalidate MAC/product identity before local-only writes, rediscover after address changes or read failures.
+- Reconfigure an existing compatible entry in place, with explicit credential-removal confirmation and duplicate prevention.
+- English/French setup and error translations, documentation and regression tests.
+- Wi-Fi onboarding and additional device families are not implemented. Existing account-based entries remain unchanged.
+
 ## 0.1.2
 
 - Configurable polling interval, with conservative cloud and LAN limits.

@@ -1,6 +1,7 @@
 import logging
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.components import network
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -9,8 +10,9 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .coordinator import SpaLinkCoordinator
 from .adaptive_api import PreferredLanAPI
 
-from .const import AUTH_ACCOUNT, AUTH_LEGACY, CONF_AUTH_METHOD, CONF_USE_LOCAL_LAN, CONF_CLOUD_FALLBACK, DOMAIN, supports_local_lan
+from .const import AUTH_ACCOUNT, AUTH_LEGACY, AUTH_LOCAL, CONF_AUTH_METHOD, CONF_USE_LOCAL_LAN, CONF_CLOUD_FALLBACK, DOMAIN, supports_local_lan
 from .local_api import BestwayLocalAPI
+from .discovery import broadcast_targets
 from .spa_api import (
     BestwayAccountAPI,
     BestwayApiError,
@@ -25,10 +27,14 @@ PLATFORMS = ["switch", "sensor", "climate", "select", "button"]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Bestway Spa, preferring local Gizwits LAN control when available."""
-    session = async_get_clientsession(hass)
-    api = None
-
-    if entry.data.get(CONF_AUTH_METHOD, AUTH_LEGACY) == AUTH_ACCOUNT:
+    auth = entry.data.get(CONF_AUTH_METHOD, AUTH_LEGACY)
+    if auth == AUTH_LOCAL:
+        if not supports_local_lan(entry.data.get("product_key")):
+            raise ConfigEntryNotReady("Unsupported local spa model")
+        broadcasts = broadcast_targets(await network.async_get_adapters(hass))
+        api = BestwayLocalAPI(entry.data, broadcasts=broadcasts, require_identity=True)
+    elif auth == AUTH_ACCOUNT:
+        session = async_get_clientsession(hass)
         cloud_api = BestwayAccountAPI(session, entry.data)
         if entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)) and entry.data.get("mac") and supports_local_lan(entry.data.get("product_key")):
             api = PreferredLanAPI(BestwayLocalAPI(entry.data), cloud_api, allow_cloud_fallback=entry.options.get(CONF_CLOUD_FALLBACK, True))
@@ -41,6 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             except BestwayApiError as err:
                 raise ConfigEntryNotReady(str(err)) from err
     else:
+        session = async_get_clientsession(hass)
         token = await authenticate(session, entry.data)
         if not token:
             _LOGGER.error("Authentication failed: no Bestway token returned")

@@ -2,6 +2,9 @@
 
 ## English
 
+- **Account-free setup:** choose Local network in the integration setup. Discovery uses Home Assistant’s enabled IPv4 adapters. If broadcast cannot cross a router or VLAN, enter the spa’s private IPv4 address. The spa must already be on Wi-Fi; Wi-Fi provisioning is not implemented. Only a discovered supported Hydrojet Pro is accepted. A local status read validates the setup.
+- **Convert an existing compatible entry:** back up Home Assistant, select Reconfigure from the entry menu, verify the same spa is found, and explicitly confirm LAN-only mode. This removes account credentials from the active entry and preserves entity IDs. It does not erase older backups. Returning to cloud requires account setup again. Do not create two entries for the same spa.
+
 - **No spa in the account:** verify the spa is visible in Bestway Connect and the region is correct; share it with the same account if needed.
 - **LAN unavailable:** verify Wi-Fi and network reachability between Home Assistant and the spa; UDP 12414 discovery and TCP 12416 access are required. The integration retries; it never sends cloud commands while LAN mode is selected.
 - **Cloud read-only:** the status may be stale; do not rely on it for physical safety decisions. To avoid any cloud fallback after initial account setup, disable it in Configure.
@@ -12,6 +15,9 @@
 - **Limitations:** the local protocol is experimental and model-gated. Cloud status can lag; not every spa supports every control. Firmware updates and fault resets are not implemented. Check the spa display and manual for faults.
 
 ## Français
+
+- **Configuration sans compte :** choisissez Réseau local dans l’assistant de configuration. La découverte utilise les interfaces IPv4 activées dans Home Assistant. Si un routeur ou VLAN bloque les diffusions, saisissez l’adresse IPv4 privée du spa. Il doit déjà être connecté au Wi-Fi ; la configuration Wi-Fi du spa lui-même n’est pas implémentée. Seul un Hydrojet Pro compatible détecté est accepté, après lecture de validation.
+- **Convertir une configuration existante :** sauvegardez Home Assistant, choisissez Reconfigurer dans le menu de l’intégration, vérifiez que le même spa est retrouvé et confirmez le mode exclusivement local. Les identifiants cloud sont retirés de la configuration active et les entités conservées. Les anciennes sauvegardes ne sont pas effacées. Le retour au cloud nécessite une nouvelle configuration de compte. Ne créez pas deux configurations pour le même spa.
 
 - **Spa absent du compte :** vérifiez sa présence dans Bestway Connect et la région. Partagez-le avec le même compte si nécessaire.
 - **LAN indisponible :** vérifiez le Wi-Fi et l'accès réseau entre Home Assistant et le spa (découverte UDP 12414 et accès TCP 12416). SpaLink réessaie sans envoyer de commandes cloud en mode LAN.

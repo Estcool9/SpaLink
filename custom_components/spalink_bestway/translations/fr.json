@@ -4,10 +4,11 @@
     "step": {
       "user": {
         "title": "SpaLink for Bestway",
-        "description": "Comment voulez-vous vous connecter ?",
+        "description": "Choisissez comment connecter votre spa.",
         "menu_options": {
           "account": "Compte Bestway Connect (e-mail + mot de passe)",
-          "legacy": "Ancienne méthode : identifiants visiteur capturés au proxy"
+          "legacy": "Ancienne méthode : identifiants visiteur capturés au proxy",
+          "local": "Réseau local (sans compte Bestway)"
         }
       },
       "account": {
@@ -47,6 +48,29 @@
           "api_host": "Hôte API",
           "location": "Pays"
         }
+      },
+      "local": {
+        "title": "Découvrir un spa local",
+        "description": "Votre Hydrojet Pro doit déjà être connecté au Wi-Fi. Laissez vide pour découvrir sur le réseau, ou indiquez son adresse IPv4 locale. Aucun compte Bestway nécessaire.",
+        "data": {
+          "local_ip": "Adresse IPv4 du spa (facultative)"
+        }
+      },
+      "local_device": {
+        "title": "Choisir le spa détecté",
+        "description": "Seuls les modèles compatibles identifiés sur le réseau sont proposés. Une lecture de contrôle est effectuée avant la configuration.",
+        "data": {
+          "mac": "Spa",
+          "device_name": "Nom du spa"
+        }
+      },
+      "reconfigure": {
+        "title": "Passer au mode entièrement local",
+        "description": "Confirmez pour supprimer les identifiants Bestway de cette configuration et désactiver le cloud. Les entités existantes sont conservées. Pour revenir au cloud, une nouvelle configuration de compte sera nécessaire. Laissez l’adresse vide pour la découverte.",
+        "data": {
+          "local_ip": "Adresse IPv4 du spa (facultative)",
+          "confirm_local_only": "Confirmer le mode local sans compte"
+        }
       }
     },
     "error": {
@@ -54,11 +78,19 @@
       "cannot_connect": "Connexion impossible",
       "no_devices": "Aucun spa trouvé sur ce compte (toutes les régions essayées). Ouvrez l'application Bestway Connect connecté avec ce même compte et vérifiez que vous pouvez piloter le spa ; s'il n'apparaît pas, partagez-le avec ce compte, puis réessayez.",
       "unknown": "Erreur inconnue",
-      "spa_not_found": "Le spa configuré ne figure plus dans ce compte."
+      "spa_not_found": "Le spa configuré ne figure plus dans ce compte.",
+      "invalid_local_ip": "Saisissez une adresse IPv4 privée valide.",
+      "no_local_spas": "Aucun Hydrojet Pro compatible détecté. Vérifiez le Wi-Fi et essayez son adresse IP.",
+      "same_spa_not_found": "Le spa déjà configuré n’a pas été retrouvé. Aucune modification effectuée.",
+      "local_confirmation_required": "Confirmez la suppression des identifiants cloud pour continuer."
     },
     "abort": {
       "already_configured": "Ce spa est déjà configuré.",
-      "reauth_successful": "Connexion mise à jour."
+      "reauth_successful": "Connexion mise à jour.",
+      "lan_unsupported": "Ce modèle ne prend pas en charge le protocole local validé.",
+      "invalid_device_identity": "Identifiant du spa invalide.",
+      "local_no_reauth": "Cette configuration locale ne nécessite pas de compte.",
+      "reconfigure_successful": "Configuration locale mise à jour."
     }
   },
   "entity": {
@@ -121,7 +153,7 @@
     "step": {
       "init": {
         "title": "Connexion et actualisation",
-        "description": "Choisissez la connexion locale pour le Hydrojet Pro compatible et, si souhaité, un secours cloud en lecture seule. La fréquence minimale est de 15 s en LAN et 30 s en cloud.",
+        "description": "Réglez la fréquence des lectures. Pour les configurations avec compte compatibles, vous pouvez également choisir le LAN et le secours cloud en lecture seule. Le mode sans compte reste exclusivement local.",
         "data": {
           "use_local_lan": "Activer le contrôle local LAN",
           "cloud_read_only_fallback": "Secours cloud en lecture seule",
