@@ -34,13 +34,15 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
     def __init__(self, hass, entry, api):
         self.api = api
         self.command_lock = asyncio.Lock()
-        self.transport = "LAN (Gizwits)" if getattr(api, "is_local", False) else ("Cloud (Bestway Connect)" if isinstance(api, BestwayAccountAPI) else "Cloud (legacy)")
-        super().__init__(hass, _LOGGER, config_entry=entry, name="SpaLink", update_interval=timedelta(seconds=30 if getattr(api, "is_local", False) else 60))
+        self.transport = api.transport if getattr(api, "prefers_lan", False) is True else ("LAN (Gizwits)" if getattr(api, "is_local", False) else ("Cloud (Bestway Connect)" if isinstance(api, BestwayAccountAPI) else "Cloud (legacy)"))
+        super().__init__(hass, _LOGGER, config_entry=entry, name="SpaLink", update_interval=timedelta(seconds=30 if getattr(api, "is_local", False) or getattr(api, "prefers_lan", False) is True else 60))
 
     async def _async_update_data(self):
         start = time.monotonic()
         try:
             status = await self.api.get_status()
+            if getattr(self.api, "prefers_lan", False) is True:
+                self.transport = self.api.transport
             if not isinstance(status, dict) or not any(status.get(k) is not None for k in STATUS_KEYS):
                 raise UpdateFailed("No usable spa status was returned")
             return {**status, "connect_type": self.transport, "latency_ms": round((time.monotonic()-start)*1000), "last_successful_poll": dt_util.utcnow()}
@@ -49,6 +51,8 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
         except UpdateFailed:
             raise
         except Exception as err:
+            if getattr(self.api, "prefers_lan", False) is True:
+                self.transport = self.api.transport
             raise UpdateFailed(f"SpaLink status request failed ({type(err).__name__})") from err
 
     async def async_command(self, key, value, *, verify=None):
@@ -64,10 +68,12 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
             raise HomeAssistantError(f"SpaLink command {key} failed ({type(err).__name__}); verify the spa state") from err
         if result is False or result is None:
             raise HomeAssistantError(f"SpaLink did not confirm {key}; verify the spa state")
-        if getattr(self.api, "is_local", False):
+        if getattr(self.api, "writes_are_local", False) is True or getattr(self.api, "is_local", False):
             if not isinstance(result, dict) or not check(result):
                 raise HomeAssistantError(f"SpaLink did not confirm {key} via LAN")
             metrics = {k: self.data[k] for k in METRIC_KEYS if self.data and k in self.data}
+            if getattr(self.api, "prefers_lan", False) is True:
+                self.transport = self.api.transport
             self.async_set_updated_data({**result, **metrics, "connect_type": self.transport})
             return
         # Cloud may lag. Only retry status reads, never the command itself.

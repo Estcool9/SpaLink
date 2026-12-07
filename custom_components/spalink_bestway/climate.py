@@ -46,6 +46,10 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
         self._attr_target_temperature_step = 1
 
     @property
+    def available(self):
+        return super().available and getattr(self._api, "control_available", True)
+
+    @property
     def device_info(self):
         return self.hass.data[DOMAIN][self._device_id]["device_info"]
 

@@ -29,7 +29,7 @@ class SpaLinkDiagnosticSensor(CoordinatorEntity, SensorEntity):
         self._attr_icon = SENSOR_TYPES[key]
         if key == "is_online":
             self._attr_device_class = SensorDeviceClass.ENUM
-            self._attr_options = ["reachable", "unreachable", "device_offline"]
+            self._attr_options = ["reachable", "unreachable", "device_offline", "lan_unavailable"]
         elif key == "latency_ms":
             self._attr_device_class = SensorDeviceClass.DURATION
             self._attr_native_unit_of_measurement = UnitOfTime.MILLISECONDS
@@ -54,6 +54,8 @@ class SpaLinkDiagnosticSensor(CoordinatorEntity, SensorEntity):
         if self._key == "is_online":
             if not self.coordinator.last_update_success:
                 return "unreachable"
+            if getattr(self.coordinator.api, "prefers_lan", False) is True and not self.coordinator.api.is_local:
+                return "lan_unavailable"
             if data.get("is_online") is False:
                 return "device_offline"
             return "reachable"

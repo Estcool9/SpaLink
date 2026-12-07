@@ -2,10 +2,9 @@
 
 ## 0.1.1
 
-- Fix silent LAN-to-cloud fallback after Home Assistant restarts. Let HA retry a temporarily unreachable local spa.
-- Eliminate redundant LAN probe during initial setup.
-- Native translated bubble modes and state icons: off, medium, high. Existing automations using Off/L1/L2 need updated option values; entity ID unchanged.
-- Regression tests for startup retry, explicit cloud choice and bubble mapping.
+- Recover preferred LAN automatically after startup/network outages; cloud fallback is read-only to avoid stale-shadow control.
+- Rename bubble select states to translated Off / Medium / High, using stable lowercase option IDs.
+- Preserve the existing entity IDs, device, and configured backend preference.
 
 ## 0.1.0 — first public release
 

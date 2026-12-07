@@ -7,6 +7,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.loader import async_get_integration
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .coordinator import SpaLinkCoordinator
+from .adaptive_api import PreferredLanAPI
 
 from .const import AUTH_ACCOUNT, AUTH_LEGACY, CONF_AUTH_METHOD, CONF_USE_LOCAL_LAN, DOMAIN, supports_local_lan
 from .local_api import BestwayLocalAPI
@@ -28,18 +29,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     api = None
 
     if entry.data.get(CONF_AUTH_METHOD, AUTH_LEGACY) == AUTH_ACCOUNT:
-        # The account entry already stores the device MAC. Try the local GAgent
-        # protocol first: it avoids regional/cloud login failures and keeps
-        # working even if Bestway's account gateway is unavailable.
+        cloud_api = BestwayAccountAPI(session, entry.data)
         if entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)) and entry.data.get("mac") and supports_local_lan(entry.data.get("product_key")):
-            # Do not silently downgrade an explicitly selected LAN connection.
-            # The coordinator's first refresh raises ConfigEntryNotReady on a
-            # transient failure, and HA retries setup automatically.
-            api = BestwayLocalAPI(entry.data)
-            _LOGGER.info("SpaLink using preferred Hydrojet Pro LAN transport")
-
-        if api is None:
-            api = BestwayAccountAPI(session, entry.data)
+            api = PreferredLanAPI(BestwayLocalAPI(entry.data), cloud_api)
+        else:
+            api = cloud_api
             try:
                 await api.login()
             except BestwayAuthError as err:

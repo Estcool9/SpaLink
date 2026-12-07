@@ -93,7 +93,8 @@
         "state": {
           "reachable": "Accessible",
           "unreachable": "Inaccessible",
-          "device_offline": "Spa hors ligne"
+          "device_offline": "Spa hors ligne",
+          "lan_unavailable": "LAN indisponible (lecture cloud)"
         }
       },
       "error_code": {
@@ -119,7 +120,7 @@
     "step": {
       "init": {
         "title": "Connexion locale",
-        "description": "Utiliser le réseau local pour le Hydrojet Pro compatible. Home Assistant réessaie si le spa est inaccessible ; désactivez cette option pour utiliser explicitement le cloud.",
+        "description": "LAN prioritaire pour le Hydrojet Pro compatible, récupération automatique. En cas de panne LAN, le cloud est en lecture seule. Désactivez cette option pour le contrôle cloud.",
         "data": {
           "use_local_lan": "Activer le contrôle local LAN"
         }

@@ -12,10 +12,10 @@ Independent Home Assistant custom integration for Bestway smart spas. Cloud comp
 
 - Bestway Connect email/password and legacy visitor-ID setup.
 - Cloud V01/V02 mapping inherited from upstream 1.5.2.
-- Use local LAN by default on newly configured, validated Hydrojet Pro models; cloud-only for other models. If LAN is enabled, Home Assistant retries transient failures without silently switching to the cloud. Disable LAN in Configure to explicitly use the cloud.
+- Prefer local LAN on newly configured, validated Hydrojet Pro models; cloud-only for other models. The Configure option controls LAN preference.
 - Local status retries with bounded backoff and rediscovery; optional firmware metadata is non-blocking.
 - Local writes require ACK and status read-back. Uncertain writes are never automatically replayed.
-- Thermostat (water temperature, target and heating), power, filtration, Hydrojet and a single bubble-level selector.
+- Thermostat (water temperature, target and heating), power, filtration, Hydrojet and a single bubble-level selector (Off / Medium / High, translated in the UI).
 - Useful diagnostics: transport, status request latency (milliseconds, not a ping), last successful sync, fault code and API reachability. A read-only refresh button and redacted diagnostic download.
 - Cloud commands require a matching reported status, with bounded read-only verification; no uncertain write replay.
 - French and English configuration.
@@ -38,7 +38,7 @@ Dans Home Assistant 2026.11 ou supérieur : **Paramètres → Marketplace → Aj
 
 ## Updating to 0.1.1
 
-The bubbles selector now shows translated Off / Medium / High (Arrêt / Moyen / Fort). If you have automations, templates or scripts referencing the old select options `Off`, `L1`, or `L2`, replace them with `off`, `medium`, or `high` respectively. The entity ID and physical protocol values are unchanged. If LAN is unreachable, Home Assistant retries setup and polling; switch to cloud explicitly only if necessary. A successful cloud read does not prove that the reported state is current.
+Bubble select option IDs are now `off`, `medium`, `high` (formerly `Off`, `L1`, `L2`). Update references in YAML, automations, scripts and dashboard option filters. The entity ID and physical intensity mapping are unchanged. Existing LAN preference is preserved. No reconfiguration is needed.
 
 ## Updating from SpaLink betas
 
@@ -50,7 +50,7 @@ The new domain is `spalink_bestway`. Do not run both integrations against the sa
 
 ## Compatibility and safety
 
-Local protocol support has been observed on one Hydrojet Pro controller (packet version 4); it is not guaranteed for all revisions. When LAN is selected, Home Assistant retries local setup and polling instead of silently falling back to potentially stale cloud values. Cloud remains available as an explicit configuration choice. No automatic write replay is implemented. Do not bypass physical safety interlocks; check the spa display and manual if faults occur. Never share credentials, MAC addresses, private IPs or raw packets in issues.
+Local protocol support has been observed on one Hydrojet Pro controller (packet version 4); it is not guaranteed for all revisions. When LAN is preferred, each poll attempts LAN first and automatically recovers it after an outage or restart. Cloud shadow fallback is read-only; the controls become unavailable until LAN recovers. Cloud data can lag behind the real device. Disable LAN preference explicitly if you want cloud control. No automatic write replay is implemented. Do not bypass physical safety interlocks; check the spa display and manual if faults occur. Never share credentials, MAC addresses, private IPs or raw packets in issues.
 
 ## Credits and license
 

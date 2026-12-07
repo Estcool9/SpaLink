@@ -93,7 +93,8 @@
         "state": {
           "reachable": "Reachable",
           "unreachable": "Unreachable",
-          "device_offline": "Spa offline"
+          "device_offline": "Spa offline",
+          "lan_unavailable": "LAN unavailable (cloud read-only)"
         }
       },
       "error_code": {
@@ -119,7 +120,7 @@
     "step": {
       "init": {
         "title": "Local connection",
-        "description": "Use LAN for the validated Hydrojet Pro model. Home Assistant retries the local connection when unavailable; disable this option to explicitly use the cloud.",
+        "description": "Prefer LAN for the validated Hydrojet Pro, with automatic recovery. Cloud fallback is read-only. Disable this option to explicitly use cloud control.",
         "data": {
           "use_local_lan": "Enable local LAN control"
         }

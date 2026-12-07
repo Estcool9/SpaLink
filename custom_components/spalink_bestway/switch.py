@@ -53,7 +53,7 @@ class BestwaySpaSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def available(self):
-        return super().available and self.coordinator.data.get(self._key) is not None
+        return super().available and getattr(self._api, "control_available", True) and self.coordinator.data.get(self._key) is not None
 
     async def _set_switch_state(self, requested: int) -> None:
         await self.coordinator.async_command(self._key, requested)

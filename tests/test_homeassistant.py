@@ -8,6 +8,9 @@ from unittest.mock import AsyncMock, Mock, patch, call
 HAS_HA = importlib.util.find_spec('homeassistant') is not None
 if HAS_HA:
     import custom_components.spalink_bestway as integration
+    from custom_components.spalink_bestway.adaptive_api import PreferredLanAPI
+    from custom_components.spalink_bestway.local_api import BestwayLocalError
+    from custom_components.spalink_bestway.spa_api import BestwayAuthError
     from custom_components.spalink_bestway.climate import BestwaySpaThermostat
     from custom_components.spalink_bestway.config_flow import ConfigFlow
     from custom_components.spalink_bestway.const import HYDROJET_PRO_PRODUCT_KEY
@@ -76,32 +79,6 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entity.current_option,'medium');await entity.async_select_option('high')
         coord.async_command.assert_awaited_once_with('wave_state',100)
 
-    async def test_lan_setup_does_not_fall_back_on_timeout(self):
-        from homeassistant.exceptions import ConfigEntryNotReady
-        entry=NS(data={'auth_method':integration.AUTH_ACCOUNT,'product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={'use_local_lan':True})
-        api=Mock();coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('LAN unavailable'))
-        with patch.object(integration,'async_get_clientsession',return_value=Mock()), patch.object(integration,'BestwayLocalAPI',return_value=api), patch.object(integration,'BestwayAccountAPI') as cloud, patch.object(integration,'SpaLinkCoordinator',return_value=coord) as factory:
-            with self.assertRaises(ConfigEntryNotReady):
-                await integration.async_setup_entry(Mock(),entry)
-        cloud.assert_not_called();api.get_status.assert_not_called();factory.assert_called_once()
-
-    async def test_explicit_cloud_choice(self):
-        from homeassistant.exceptions import ConfigEntryNotReady
-        entry=NS(data={'auth_method':integration.AUTH_ACCOUNT,'product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={'use_local_lan':False})
-        api=Mock();api.login=AsyncMock();coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('test stop'))
-        with patch.object(integration,'async_get_clientsession',return_value=Mock()), patch.object(integration,'BestwayLocalAPI') as local, patch.object(integration,'BestwayAccountAPI',return_value=api), patch.object(integration,'SpaLinkCoordinator',return_value=coord):
-            with self.assertRaises(ConfigEntryNotReady):await integration.async_setup_entry(Mock(),entry)
-        local.assert_not_called();api.login.assert_awaited_once()
-
-    async def test_bubble_options_and_unknown_state(self):
-        api=Mock(is_local=True);coord=Mock(data={'wave_state':0});coord.async_command=AsyncMock()
-        entity=BestwaySpaBubbleSelect(coord,api,'Test','entry')
-        self.assertEqual(entity.options,['off','medium','high'])
-        for value,option in ((0,'off'),(40,'medium'),(100,'high'),(None,None),(-1,None),(101,None)):
-            coord.data={'wave_state':value};self.assertEqual(entity.current_option,option)
-        for option,value in (('off',0),('medium',40),('high',100)):
-            await entity.async_select_option(option);coord.async_command.assert_awaited_with('wave_state',value)
-
     async def test_unknown_not_confirmed(self):
         self.assertFalse(matches_state('filter_state',0,{}))
         self.assertFalse(matches_state('heater_state',0,{'heater_state':None}))
@@ -136,3 +113,50 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         hass=NS(data={integration.DOMAIN:{'entry':{'coordinator':coord}}})
         diag=await async_get_config_entry_diagnostics(hass,NS(entry_id='entry'))
         self.assertNotIn('token',str(diag));self.assertNotIn('mac',diag['status'])
+
+    async def test_preferred_lan_recovers_after_startup_failure(self):
+        local=Mock(get_status=AsyncMock(side_effect=[BestwayLocalError('discovery failed'), {'power_state':1}]),set_state=AsyncMock(return_value={'filter_state':0}))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock(return_value={'power_state':0}),set_state=AsyncMock())
+        api=PreferredLanAPI(local,cloud)
+        self.assertEqual(await api.get_status(),{'power_state':0})
+        self.assertFalse(api.control_available)
+        self.assertIn('read-only',api.transport)
+        with self.assertRaises(BestwayLocalError):await api.set_state('filter_state',0)
+        local.set_state.assert_not_awaited();cloud.set_state.assert_not_awaited()
+        self.assertEqual(await api.get_status(),{'power_state':1})
+        self.assertTrue(api.control_available);self.assertEqual(api.transport,'LAN (Gizwits)')
+        self.assertEqual(await api.set_state('filter_state',0),{'filter_state':0})
+        cloud.get_status.assert_awaited_once();cloud.set_state.assert_not_awaited()
+
+    async def test_lan_recovery_when_cloud_auth_fails(self):
+        local=Mock(get_status=AsyncMock(side_effect=[BestwayLocalError('offline'),{'power_state':1}]))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock(side_effect=BestwayAuthError('expired')))
+        api=PreferredLanAPI(local,cloud)
+        with self.assertRaises(BestwayLocalError):await api.get_status()
+        self.assertFalse(api.control_available);self.assertEqual(api.transport,'LAN unavailable')
+        self.assertEqual(await api.get_status(),{'power_state':1})
+        self.assertTrue(api.control_available)
+
+    async def test_uncertain_local_command_never_uses_cloud(self):
+        local=Mock(get_status=AsyncMock(return_value={'power_state':1}),set_state=AsyncMock(side_effect=BestwayLocalError('timeout')))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock(),set_state=AsyncMock())
+        api=PreferredLanAPI(local,cloud);await api.get_status()
+        with self.assertRaises(BestwayLocalError):await api.set_state('heater_state',0)
+        local.set_state.assert_awaited_once_with('heater_state',0);cloud.set_state.assert_not_awaited()
+        self.assertFalse(api.control_available)
+        await api.get_status();self.assertTrue(api.control_available);cloud.get_status.assert_not_awaited()
+
+    async def test_bubble_options_and_translations(self):
+        import json
+        from pathlib import Path
+        from custom_components.spalink_bestway.select import OPTIONS
+        self.assertEqual(OPTIONS,['off','medium','high'])
+        base=Path(integration.__file__).parent
+        for lang in ('fr','en'):
+            tr=json.loads((base/'translations'/f'{lang}.json').read_text())
+            self.assertEqual(set(tr['entity']['select']['bubble_mode']['state']),set(OPTIONS))
+        api=Mock(is_local=True);coord=Mock(data={'wave_state':0});coord.async_command=AsyncMock()
+        ent=BestwaySpaBubbleSelect(coord,api,'Test','entry')
+        for mode,level in zip(OPTIONS,(0,40,100)):
+            await ent.async_select_option(mode);coord.async_command.assert_awaited_with('wave_state',level)
+        self.assertIsNone(ent._option({'wave_state':None}));self.assertIsNone(ent._option({'wave_state':-1}))

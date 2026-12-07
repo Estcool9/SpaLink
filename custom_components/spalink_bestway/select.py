@@ -20,6 +20,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
     has_entity_name = True
     _attr_options = OPTIONS
+    _attr_icon = "mdi:chart-bubble"
 
     def __init__(self, coordinator, api, title, device_id):
         super().__init__(coordinator)
@@ -30,11 +31,15 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
         self._device_id = device_id
 
     @property
+    def available(self):
+        return super().available and getattr(self._api, "control_available", True)
+
+    @property
     def device_info(self):
         return self.hass.data[DOMAIN][self._device_id]["device_info"]
 
     def _direct_levels(self):
-        return getattr(self._api, "is_local", False) or (getattr(self._api, "v01", False) and supports_local_lan(getattr(self._api, "product_key", None)))
+        return getattr(self._api, "prefers_lan", False) is True or getattr(self._api, "is_local", False) or (getattr(self._api, "v01", False) and supports_local_lan(getattr(self._api, "product_key", None)))
 
     def _option(self, status):
         value = status.get("wave_state")
@@ -44,11 +49,11 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
             value = int(value)
         except (TypeError, ValueError):
             return None
+        if not 0 <= value <= 100:
+            return None
         if value == 0:
             return "off"
         if self._direct_levels():
-            if not 0 < value <= 100:
-                return None
             return "medium" if value <= 40 else "high"
         return "medium" if value == 100 else "high"
 
@@ -65,7 +70,7 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
         # Legacy step-based controller: confirm each transition before the next.
         async with self.coordinator.command_lock:
             if self.current_option is None:
-                raise HomeAssistantError("Refresh the spa state before changing bubble mode")
+                raise HomeAssistantError("Unknown bubble state; refresh the spa before selecting a mode")
             if self.current_option == option:
                 return
             if self.current_option != "off":
