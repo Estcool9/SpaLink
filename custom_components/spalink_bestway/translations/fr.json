@@ -81,7 +81,9 @@
       "bubble_mode": {
         "name": "Bulles",
         "state": {
-          "Off": "Désactivé"
+          "off": "Arrêt",
+          "medium": "Moyen",
+          "high": "Fort"
         }
       }
     },
@@ -117,7 +119,7 @@
     "step": {
       "init": {
         "title": "Connexion locale",
-        "description": "Expérimental : uniquement pour le Hydrojet Pro compatible.",
+        "description": "Utiliser le réseau local pour le Hydrojet Pro compatible. Home Assistant réessaie si le spa est inaccessible ; désactivez cette option pour utiliser explicitement le cloud.",
         "data": {
           "use_local_lan": "Activer le contrôle local LAN"
         }

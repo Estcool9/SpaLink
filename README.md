@@ -12,7 +12,7 @@ Independent Home Assistant custom integration for Bestway smart spas. Cloud comp
 
 - Bestway Connect email/password and legacy visitor-ID setup.
 - Cloud V01/V02 mapping inherited from upstream 1.5.2.
-- Prefer local LAN on newly configured, validated Hydrojet Pro models; cloud-only for other models. The Configure option controls LAN preference.
+- Use local LAN by default on newly configured, validated Hydrojet Pro models; cloud-only for other models. If LAN is enabled, Home Assistant retries transient failures without silently switching to the cloud. Disable LAN in Configure to explicitly use the cloud.
 - Local status retries with bounded backoff and rediscovery; optional firmware metadata is non-blocking.
 - Local writes require ACK and status read-back. Uncertain writes are never automatically replayed.
 - Thermostat (water temperature, target and heating), power, filtration, Hydrojet and a single bubble-level selector.
@@ -36,6 +36,10 @@ SpaLink is an independent community integration, an early 0.x community release.
 
 Dans Home Assistant 2026.11 ou supérieur : **Paramètres → Marketplace → Ajouter depuis un lien**. Saisissez `https://github.com/Estcool9/SpaLink`, ouvrez la fiche SpaLink et installez la version bêta si souhaité. Configurez votre compte Bestway dans Appareils et services. Le LAN est privilégié automatiquement pour le Hydrojet Pro compatible ; vérifiez ce réglage dans Configurer. Ne laissez pas l'ancienne intégration piloter le même spa simultanément.
 
+## Updating to 0.1.1
+
+The bubbles selector now shows translated Off / Medium / High (Arrêt / Moyen / Fort). If you have automations, templates or scripts referencing the old select options `Off`, `L1`, or `L2`, replace them with `off`, `medium`, or `high` respectively. The entity ID and physical protocol values are unchanged. If LAN is unreachable, Home Assistant retries setup and polling; switch to cloud explicitly only if necessary. A successful cloud read does not prove that the reported state is current.
+
 ## Updating from SpaLink betas
 
 Beta.2 merged duplicate devices and removed reminders. Version 0.1.0 removes redundant heater and bubbles switches, target-temperature number, duplicate water temperature and Hydrojet sensors, and optional firmware/OTA sensor clutter. The thermostat is the single source for water and target temperatures and heating. Use the existing climate entity and bubble selector in automations. Remaining IDs are preserved. The latency reflects the duration of a successful status request, and the cloud may still expose stale shadow data. Update from the Marketplace and restart if requested.
@@ -46,7 +50,7 @@ The new domain is `spalink_bestway`. Do not run both integrations against the sa
 
 ## Compatibility and safety
 
-Local protocol support has been observed on one Hydrojet Pro controller (packet version 4); it is not guaranteed for all revisions. Cloud fallback is at setup only; cloud values can lag behind LAN. No dynamic failover or automatic write replay is implemented. Do not bypass physical safety interlocks; check the spa display and manual if faults occur. Never share credentials, MAC addresses, private IPs or raw packets in issues.
+Local protocol support has been observed on one Hydrojet Pro controller (packet version 4); it is not guaranteed for all revisions. When LAN is selected, Home Assistant retries local setup and polling instead of silently falling back to potentially stale cloud values. Cloud remains available as an explicit configuration choice. No automatic write replay is implemented. Do not bypass physical safety interlocks; check the spa display and manual if faults occur. Never share credentials, MAC addresses, private IPs or raw packets in issues.
 
 ## Credits and license
 

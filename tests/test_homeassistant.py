@@ -73,8 +73,34 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         api=Mock(is_local=False,v01=True,product_key=HYDROJET_PRO_PRODUCT_KEY)
         coord=Mock(data={'wave_state':40});coord.async_command=AsyncMock()
         entity=BestwaySpaBubbleSelect(coord,api,'Test','entry')
-        self.assertEqual(entity.current_option,'L1');await entity.async_select_option('L2')
+        self.assertEqual(entity.current_option,'medium');await entity.async_select_option('high')
         coord.async_command.assert_awaited_once_with('wave_state',100)
+
+    async def test_lan_setup_does_not_fall_back_on_timeout(self):
+        from homeassistant.exceptions import ConfigEntryNotReady
+        entry=NS(data={'auth_method':integration.AUTH_ACCOUNT,'product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={'use_local_lan':True})
+        api=Mock();coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('LAN unavailable'))
+        with patch.object(integration,'async_get_clientsession',return_value=Mock()), patch.object(integration,'BestwayLocalAPI',return_value=api), patch.object(integration,'BestwayAccountAPI') as cloud, patch.object(integration,'SpaLinkCoordinator',return_value=coord) as factory:
+            with self.assertRaises(ConfigEntryNotReady):
+                await integration.async_setup_entry(Mock(),entry)
+        cloud.assert_not_called();api.get_status.assert_not_called();factory.assert_called_once()
+
+    async def test_explicit_cloud_choice(self):
+        from homeassistant.exceptions import ConfigEntryNotReady
+        entry=NS(data={'auth_method':integration.AUTH_ACCOUNT,'product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={'use_local_lan':False})
+        api=Mock();api.login=AsyncMock();coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('test stop'))
+        with patch.object(integration,'async_get_clientsession',return_value=Mock()), patch.object(integration,'BestwayLocalAPI') as local, patch.object(integration,'BestwayAccountAPI',return_value=api), patch.object(integration,'SpaLinkCoordinator',return_value=coord):
+            with self.assertRaises(ConfigEntryNotReady):await integration.async_setup_entry(Mock(),entry)
+        local.assert_not_called();api.login.assert_awaited_once()
+
+    async def test_bubble_options_and_unknown_state(self):
+        api=Mock(is_local=True);coord=Mock(data={'wave_state':0});coord.async_command=AsyncMock()
+        entity=BestwaySpaBubbleSelect(coord,api,'Test','entry')
+        self.assertEqual(entity.options,['off','medium','high'])
+        for value,option in ((0,'off'),(40,'medium'),(100,'high'),(None,None),(-1,None),(101,None)):
+            coord.data={'wave_state':value};self.assertEqual(entity.current_option,option)
+        for option,value in (('off',0),('medium',40),('high',100)):
+            await entity.async_select_option(option);coord.async_command.assert_awaited_with('wave_state',value)
 
     async def test_unknown_not_confirmed(self):
         self.assertFalse(matches_state('filter_state',0,{}))

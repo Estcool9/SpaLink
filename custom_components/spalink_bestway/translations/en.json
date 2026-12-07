@@ -79,7 +79,12 @@
     },
     "select": {
       "bubble_mode": {
-        "name": "Bubbles"
+        "name": "Bubbles",
+        "state": {
+          "off": "Off",
+          "medium": "Medium",
+          "high": "High"
+        }
       }
     },
     "sensor": {
@@ -114,7 +119,7 @@
     "step": {
       "init": {
         "title": "Local connection",
-        "description": "Experimental: supported Hydrojet Pro model only.",
+        "description": "Use LAN for the validated Hydrojet Pro model. Home Assistant retries the local connection when unavailable; disable this option to explicitly use the cloud.",
         "data": {
           "use_local_lan": "Enable local LAN control"
         }

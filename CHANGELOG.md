@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Fix silent LAN-to-cloud fallback after Home Assistant restarts. Let HA retry a temporarily unreachable local spa.
+- Eliminate redundant LAN probe during initial setup.
+- Native translated bubble modes and state icons: off, medium, high. Existing automations using Off/L1/L2 need updated option values; entity ID unchanged.
+- Regression tests for startup retry, explicit cloud choice and bubble mapping.
+
 ## 0.1.0 — first public release
 
 - Five primary controls: power, filter, Hydrojet, thermostat and bubbles selector.

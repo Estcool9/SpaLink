@@ -6,7 +6,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import DOMAIN, supports_local_lan
 
 _LOGGER = logging.getLogger(__name__)
-OPTIONS = ["Off", "L1", "L2"]
+OPTIONS = ["off", "medium", "high"]
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -20,7 +20,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
     has_entity_name = True
     _attr_options = OPTIONS
-    _attr_icon = "mdi:chart-bubble"
 
     def __init__(self, coordinator, api, title, device_id):
         super().__init__(coordinator)
@@ -46,10 +45,12 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
         except (TypeError, ValueError):
             return None
         if value == 0:
-            return "Off"
+            return "off"
         if self._direct_levels():
-            return "L1" if value <= 40 else "L2"
-        return "L1" if value == 100 else "L2"
+            if not 0 < value <= 100:
+                return None
+            return "medium" if value <= 40 else "high"
+        return "medium" if value == 100 else "high"
 
     @property
     def current_option(self):
@@ -59,15 +60,17 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
         if option not in OPTIONS:
             raise HomeAssistantError("Unsupported bubble mode")
         if self._direct_levels():
-            await self.coordinator.async_command("wave_state", {"Off": 0, "L1": 40, "L2": 100}[option])
+            await self.coordinator.async_command("wave_state", {"off": 0, "medium": 40, "high": 100}[option])
             return
         # Legacy step-based controller: confirm each transition before the next.
         async with self.coordinator.command_lock:
+            if self.current_option is None:
+                raise HomeAssistantError("Refresh the spa state before changing bubble mode")
             if self.current_option == option:
                 return
-            if self.current_option != "Off":
-                await self.coordinator._async_command_locked("wave_state", 0, verify=lambda d: self._option(d) == "Off")
-            if option != "Off":
-                await self.coordinator._async_command_locked("wave_state", 1, verify=lambda d: self._option(d) == "L1")
-            if option == "L2":
-                await self.coordinator._async_command_locked("wave_state", 1, verify=lambda d: self._option(d) == "L2")
+            if self.current_option != "off":
+                await self.coordinator._async_command_locked("wave_state", 0, verify=lambda d: self._option(d) == "off")
+            if option != "off":
+                await self.coordinator._async_command_locked("wave_state", 1, verify=lambda d: self._option(d) == "medium")
+            if option == "high":
+                await self.coordinator._async_command_locked("wave_state", 1, verify=lambda d: self._option(d) == "high")

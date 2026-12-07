@@ -32,14 +32,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # protocol first: it avoids regional/cloud login failures and keeps
         # working even if Bestway's account gateway is unavailable.
         if entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)) and entry.data.get("mac") and supports_local_lan(entry.data.get("product_key")):
-            local_api = BestwayLocalAPI(entry.data)
-            try:
-                await local_api.get_status()
-            except Exception as err:
-                _LOGGER.debug("Bestway local LAN setup unavailable; trying cloud account: %s", err)
-            else:
-                api = local_api
-                _LOGGER.info("Bestway Hydrojet Pro connected through the local LAN protocol")
+            # Do not silently downgrade an explicitly selected LAN connection.
+            # The coordinator's first refresh raises ConfigEntryNotReady on a
+            # transient failure, and HA retries setup automatically.
+            api = BestwayLocalAPI(entry.data)
+            _LOGGER.info("SpaLink using preferred Hydrojet Pro LAN transport")
 
         if api is None:
             api = BestwayAccountAPI(session, entry.data)

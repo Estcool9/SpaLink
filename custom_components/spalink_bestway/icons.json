@@ -1,0 +1,14 @@
+{
+  "entity": {
+    "select": {
+      "bubble_mode": {
+        "default": "mdi:chart-bubble",
+        "state": {
+          "off": "mdi:power",
+          "medium": "mdi:chart-bubble",
+          "high": "mdi:waves"
+        }
+      }
+    }
+  }
+}
