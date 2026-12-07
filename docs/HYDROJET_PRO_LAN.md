@@ -76,3 +76,8 @@ logger:
 ```
 
 Restart Home Assistant, reproduce one control change, then remove debug logging when finished. Before publishing logs, redact account details, tokens, MAC addresses, and private IP addresses.
+
+
+## Account-free discovery (0.2.0)
+
+Read-only discovery parses the length-prefixed identity fields in the documented [Gizwits discovery response](https://github.com/spinrag/node-gizwits/blob/main/PROTOCOL.md#0304-discovery-udp). Only the MAC and model product identifier are retained. The exact validated product identifier is required; no guessing from device names or IP addresses. Home Assistant’s enabled adapter configuration is used for broadcasts, with an optional private IPv4 target. This does not provision Wi-Fi or authenticate network peers cryptographically; use a trusted IoT LAN.

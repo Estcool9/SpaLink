@@ -13,6 +13,8 @@ CONF_CLIENT_ID = "client_id"
 CONF_AUTH_METHOD = "auth_method"
 AUTH_ACCOUNT = "account"
 AUTH_LEGACY = "legacy"
+AUTH_LOCAL = "local"
+CONF_LOCAL_IP = "local_ip"
 
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"

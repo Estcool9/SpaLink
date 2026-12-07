@@ -2,6 +2,7 @@ import logging
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.components import network
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import selector
 from homeassistant.core import callback
@@ -9,6 +10,9 @@ from homeassistant.core import callback
 from .const import (
     AUTH_ACCOUNT,
     AUTH_LEGACY,
+    AUTH_LOCAL,
+    CONF_LOCAL_IP,
+    HYDROJET_PRO_PRODUCT_KEY,
     CONF_AUTH_METHOD,
     CONF_EMAIL,
     CONF_MAC,
@@ -22,6 +26,8 @@ from .const import (
     DOMAIN,
     supports_local_lan,
 )
+from .discovery import broadcast_targets, discover_devices, local_address, normalize_mac
+from .local_api import BestwayLocalAPI, BestwayLocalError
 from .spa_api import ACCOUNT_ENDPOINTS, BestwayAccountAPI, BestwayApiError, BestwayAuthError
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,9 +39,116 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     def __init__(self):
         self._account = {}
         self._devices = []
+        self._local_devices = []
+        self._broadcasts = []
 
     async def async_step_user(self, user_input=None):
-        return self.async_show_menu(step_id="user", menu_options=["account", "legacy"])
+        return self.async_show_menu(step_id="user", menu_options=["local", "account", "legacy"])
+
+    def _duplicate_mac(self, mac):
+        """Detect old account entries too, including differing MAC formatting."""
+        return any(normalize_mac(entry.data.get(CONF_MAC) or entry.unique_id) == mac for entry in self._async_current_entries(include_ignore=False))
+
+    async def _discover_local(self, host=None):
+        self._broadcasts = broadcast_targets(await network.async_get_adapters(self.hass))
+        return await self.hass.async_add_executor_job(
+            lambda: discover_devices(self._broadcasts, host=host, product_key=HYDROJET_PRO_PRODUCT_KEY)
+        )
+
+    @staticmethod
+    def _local_data(device):
+        return {CONF_AUTH_METHOD: AUTH_LOCAL, CONF_MAC: device["mac"], CONF_PRODUCT_KEY: device["product_key"], CONF_LOCAL_IP: device["local_ip"], CONF_USE_LOCAL_LAN: True}
+
+    async def _verify_local(self, device):
+        if not supports_local_lan(device.get("product_key")):
+            raise BestwayLocalError("Unsupported spa model")
+        api = BestwayLocalAPI(self._local_data(device), broadcasts=self._broadcasts, require_identity=True)
+        status = await api.get_status()
+        if not isinstance(status, dict) or any(status.get(k) is None for k in ("power_state", "heater_state", "filter_state", "water_temperature", "temperature_setting")):
+            raise BestwayLocalError("Incomplete spa status")
+
+    async def async_step_local(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            raw = str(user_input.get(CONF_LOCAL_IP, "")).strip()
+            host = local_address(raw) if raw else None
+            if raw and not host:
+                errors[CONF_LOCAL_IP] = "invalid_local_ip"
+            else:
+                try:
+                    self._local_devices = await self._discover_local(host)
+                except (OSError, BestwayLocalError):
+                    errors["base"] = "cannot_connect"
+                else:
+                    if self._local_devices:
+                        return await self.async_step_local_device()
+                    errors["base"] = "no_local_spas"
+        return self.async_show_form(step_id="local", data_schema=vol.Schema({
+            vol.Optional(CONF_LOCAL_IP, default=user_input.get(CONF_LOCAL_IP, "") if user_input else ""): str,
+        }), errors=errors)
+
+    async def async_step_local_device(self, user_input=None):
+        errors = {}
+        devices = {d["mac"]: d for d in self._local_devices}
+        if not devices:
+            return await self.async_step_local()
+        if user_input is not None:
+            device = devices.get(user_input.get(CONF_MAC))
+            if device is None:
+                errors["base"] = "no_local_spas"
+            elif self._duplicate_mac(device["mac"]):
+                return self.async_abort(reason="already_configured")
+            else:
+                try:
+                    await self._verify_local(device)
+                except (OSError, BestwayLocalError):
+                    errors["base"] = "cannot_connect"
+                else:
+                    await self.async_set_unique_id(device["mac"])
+                    self._abort_if_unique_id_configured()
+                    return self.async_create_entry(title=user_input["device_name"].strip() or "Hydrojet Pro", data=self._local_data(device))
+        choices = {mac: f"Hydrojet Pro ({d['local_ip']}, …{mac[-4:].upper()})" for mac, d in devices.items()}
+        first = next(iter(devices))
+        return self.async_show_form(step_id="local_device", data_schema=vol.Schema({
+            vol.Required(CONF_MAC, default=first): vol.In(choices),
+            vol.Required("device_name", default=f"Hydrojet Pro-{first[-4:].upper()}"): str,
+        }), errors=errors)
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Convert the same spa to LAN-only or update its IP, preserving entry IDs."""
+        entry = self._get_reconfigure_entry()
+        expected = normalize_mac(entry.data.get(CONF_MAC))
+        if not expected or not supports_local_lan(entry.data.get(CONF_PRODUCT_KEY)):
+            return self.async_abort(reason="lan_unsupported")
+        errors = {}
+        if user_input is not None:
+            raw = str(user_input.get(CONF_LOCAL_IP, "")).strip()
+            host = local_address(raw) if raw else None
+            if raw and not host:
+                errors[CONF_LOCAL_IP] = "invalid_local_ip"
+            elif not user_input.get("confirm_local_only"):
+                errors["base"] = "local_confirmation_required"
+            else:
+                try:
+                    devices = await self._discover_local(host)
+                    device = next((d for d in devices if d["mac"] == expected), None)
+                    if device is None:
+                        errors["base"] = "same_spa_not_found"
+                    else:
+                        await self._verify_local(device)
+                except (OSError, BestwayLocalError):
+                    errors["base"] = "cannot_connect"
+                if not errors:
+                    # Intentionally replace the old data, not merge: no cloud credentials remain.
+                    options = {**entry.options, CONF_USE_LOCAL_LAN: True, CONF_CLOUD_FALLBACK: False}
+                    if entry.unique_id:
+                        await self.async_set_unique_id(entry.unique_id)
+                        self._abort_if_unique_id_mismatch()
+                    return self.async_update_reload_and_abort(entry, data=self._local_data(device), options=options)
+        return self.async_show_form(step_id="reconfigure", data_schema=vol.Schema({
+            vol.Optional(CONF_LOCAL_IP, default=entry.data.get(CONF_LOCAL_IP, "")): str,
+            vol.Required("confirm_local_only", default=False): bool,
+        }), errors=errors)
 
     # ------------------------------------------------------------ account
 
@@ -99,7 +212,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             device = by_mac[user_input[CONF_MAC]]
-            await self.async_set_unique_id(device["mac"])
+            mac = normalize_mac(device["mac"])
+            if not mac:
+                return self.async_abort(reason="invalid_device_identity")
+            if self._duplicate_mac(mac):
+                return self.async_abort(reason="already_configured")
+            await self.async_set_unique_id(mac)
             self._abort_if_unique_id_configured()
             return self.async_create_entry(
                 title=user_input["device_name"],
@@ -107,7 +225,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     CONF_AUTH_METHOD: AUTH_ACCOUNT,
                     **self._account,
                     CONF_PRODUCT_KEY: device["product_key"],
-                    CONF_MAC: device["mac"],
+                    CONF_MAC: mac,
                     CONF_USE_LOCAL_LAN: supports_local_lan(device["product_key"]),
                     "device_name": user_input["device_name"],
                 },
@@ -127,6 +245,8 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # ------------------------------------------------------------- reauth
 
     async def async_step_reauth(self, entry_data):
+        if entry_data.get(CONF_AUTH_METHOD) == AUTH_LOCAL:
+            return self.async_abort(reason="local_no_reauth")
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input=None):
@@ -192,17 +312,21 @@ class BestwaySpaOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(self, user_input=None):
         entry = self.config_entry
+        local_only = entry.data.get(CONF_AUTH_METHOD) == AUTH_LOCAL
         supported = supports_local_lan(entry.data.get(CONF_PRODUCT_KEY)) and bool(entry.data.get(CONF_MAC))
         if user_input is not None:
             updated = {**entry.options, **user_input}
-            if not supported:
+            if local_only:
+                updated[CONF_USE_LOCAL_LAN] = True
+                updated[CONF_CLOUD_FALLBACK] = False
+            elif not supported:
                 updated[CONF_USE_LOCAL_LAN] = False
             enabled = supported and updated.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False))
             updated[CONF_SCAN_INTERVAL] = poll_interval(updated, enabled)
             return self.async_create_entry(title="", data=updated)
-        enabled = supported and entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False))
+        enabled = local_only or (supported and entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)))
         fields = {}
-        if supported:
+        if supported and not local_only:
             fields[vol.Required(CONF_USE_LOCAL_LAN, default=enabled)] = bool
             fields[vol.Required(CONF_CLOUD_FALLBACK, default=entry.options.get(CONF_CLOUD_FALLBACK, True))] = bool
         fields[vol.Required(CONF_SCAN_INTERVAL, default=poll_interval(entry.options, enabled))] = selector.NumberSelector(

@@ -30,14 +30,17 @@ class BestwayLocalAPI:
 
     is_local = True
 
-    def __init__(self, config: dict[str, Any]):
+    def __init__(self, config: dict[str, Any], *, broadcasts=None, require_identity=False):
         raw_mac = str(config.get("mac") or "")
         mac_hex = "".join(ch for ch in raw_mac if ch in "0123456789abcdefABCDEF")
         if len(mac_hex) != 12:
-            raise BestwayLocalError("The Bestway account entry does not contain a valid device MAC")
+            raise BestwayLocalError("The spa configuration does not contain a valid device MAC")
         self._mac = bytes.fromhex(mac_hex)
         self._configured_ip = config.get("local_ip")
-        self._host: str | None = self._configured_ip
+        self._require_identity = require_identity
+        self._product_key = config.get("product_key")
+        self._broadcasts = tuple(broadcasts or ("192.168.255.255", "255.255.255.255"))
+        self._host: str | None = None if require_identity else self._configured_ip
         self._info: dict[str, str] = {}
         self._info_attempted = False
         self._lock = threading.Lock()
@@ -88,6 +91,18 @@ class BestwayLocalAPI:
         if self._host:
             return str(self._host)
 
+        if self._require_identity:
+            from .discovery import discover_devices
+            targets = self._broadcasts
+            # Try the last known address as well as enabled subnet broadcasts.
+            if self._configured_ip:
+                targets = (self._configured_ip, *targets)
+            matches = discover_devices(targets, mac=self._mac.hex(), product_key=self._product_key)
+            if not matches:
+                raise BestwayLocalError("The configured spa identity was not found on the LAN")
+            self._host = self._configured_ip = matches[0]["local_ip"]
+            return self._host
+
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -96,7 +111,7 @@ class BestwayLocalAPI:
             sock.settimeout(0.25)
             # Try the subnet's directed broadcast first, then limited broadcast.
             # The extra target keeps discovery working across routed /16 home LANs.
-            for broadcast in ("192.168.255.255", "255.255.255.255"):
+            for broadcast in self._broadcasts:
                 try:
                     sock.sendto(_DISCOVERY_REQUEST, (broadcast, _UDP_PORT))
                 except OSError as err:
@@ -299,6 +314,9 @@ class BestwayLocalAPI:
 
     def _set_state_sync(self, key: str, value: Any) -> dict[str, Any] | bool:
         with self._lock:
+            # Revalidate the identity before any write, even after DHCP changes.
+            if self._require_identity:
+                self._host = None
             sock = self._connect_and_login()
             try:
                 # Firmware metadata is optional and must never block a write.

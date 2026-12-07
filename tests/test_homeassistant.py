@@ -209,3 +209,53 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         for k in en:
             self.assertTrue(en[k] and fr[k],k)
             self.assertEqual({v for _,v,_,_ in string.Formatter().parse(en[k]) if v},{v for _,v,_,_ in string.Formatter().parse(fr[k]) if v},k)
+
+    async def test_local_setup_without_cloud(self):
+        from homeassistant.exceptions import ConfigEntryNotReady
+        entry=NS(data={'auth_method':'local','mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.2'},options={})
+        api=Mock();coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('test stop'))
+        with patch.object(integration.network,'async_get_adapters',new_callable=AsyncMock,return_value=[]), patch.object(integration,'async_get_clientsession') as session, patch.object(integration,'BestwayAccountAPI') as cloud, patch.object(integration,'authenticate',new_callable=AsyncMock) as legacy, patch.object(integration,'BestwayLocalAPI',return_value=api) as local, patch.object(integration,'SpaLinkCoordinator',return_value=coord):
+            with self.assertRaises(ConfigEntryNotReady):await integration.async_setup_entry(Mock(),entry)
+        session.assert_not_called();cloud.assert_not_called();legacy.assert_not_awaited()
+        local.assert_called_once_with(entry.data,broadcasts=['255.255.255.255'],require_identity=True)
+
+    async def test_local_flow_creates_credential_free_entry(self):
+        flow=ConfigFlow();device={'mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.2'}
+        flow._discover_local=AsyncMock(return_value=[device]);flow._verify_local=AsyncMock();flow._async_current_entries=Mock(return_value=[])
+        flow.async_show_form=Mock(side_effect=lambda **k:k);flow.async_set_unique_id=AsyncMock();flow._abort_if_unique_id_configured=Mock();flow.async_create_entry=Mock(side_effect=lambda **k:k)
+        result=await flow.async_step_local({});self.assertEqual(result['step_id'],'local_device')
+        result=await flow.async_step_local_device({'mac':device['mac'],'device_name':'Spa test'})
+        self.assertEqual(result['data'],{'auth_method':'local',**device,'use_local_lan':True});flow._verify_local.assert_awaited_once_with(device);flow.async_set_unique_id.assert_awaited_once_with(device['mac'])
+
+    async def test_local_flow_rejects_duplicate_account_entry(self):
+        flow=ConfigFlow();device={'mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.2'};flow._local_devices=[device]
+        flow._async_current_entries=Mock(return_value=[NS(data={'mac':'00:11:22:33:44:55'},unique_id='00:11:22:33:44:55')]);flow._verify_local=AsyncMock()
+        flow.async_abort=Mock(side_effect=lambda **k:k)
+        self.assertEqual((await flow.async_step_local_device({'mac':device['mac'],'device_name':'Spa'}))['reason'],'already_configured')
+        flow._verify_local.assert_not_awaited()
+
+    async def test_reconfigure_only_same_spa(self):
+        flow=ConfigFlow();device={'mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.2'}
+        entry=NS(data={'auth_method':'account','mac':device['mac'],'product_key':device['product_key'],'region':'EU'},options={'scan_interval':30},unique_id=device['mac'])
+        flow._get_reconfigure_entry=Mock(return_value=entry);flow._discover_local=AsyncMock(return_value=[{**device,'mac':'aabbccddeeff'}]);flow._verify_local=AsyncMock()
+        flow.async_show_form=Mock(side_effect=lambda **k:k);flow.async_update_reload_and_abort=Mock(side_effect=lambda *a,**k:k)
+        flow.async_set_unique_id=AsyncMock();flow._abort_if_unique_id_mismatch=Mock()
+        self.assertEqual((await flow.async_step_reconfigure({'confirm_local_only':True}))['errors']['base'],'same_spa_not_found')
+        flow.async_update_reload_and_abort.assert_not_called()
+        flow._discover_local.return_value=[device]
+        self.assertEqual((await flow.async_step_reconfigure({'confirm_local_only':False}))['errors']['base'],'local_confirmation_required')
+        result=await flow.async_step_reconfigure({'confirm_local_only':True})
+        self.assertEqual(result['data'],{'auth_method':'local',**device,'use_local_lan':True})
+        self.assertEqual(result['options'],{'scan_interval':30,'use_local_lan':True,'cloud_read_only_fallback':False})
+        flow.async_update_reload_and_abort.assert_called_once()
+
+    async def test_local_only_options(self):
+        from custom_components.spalink_bestway.config_flow import BestwaySpaOptionsFlow
+        from unittest.mock import PropertyMock
+        entry=NS(data={'auth_method':'local','product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={})
+        flow=BestwaySpaOptionsFlow();flow.async_create_entry=Mock(side_effect=lambda **k:k);flow.async_show_form=Mock(side_effect=lambda **k:k)
+        with patch.object(BestwaySpaOptionsFlow,'config_entry',new_callable=PropertyMock,return_value=entry):
+            form=await flow.async_step_init()
+            self.assertEqual({str(k) for k in form['data_schema'].schema},{'scan_interval'})
+            result=await flow.async_step_init({'scan_interval':15,'use_local_lan':False,'cloud_read_only_fallback':True})
+        self.assertEqual(result['data'],{'scan_interval':15,'use_local_lan':True,'cloud_read_only_fallback':False})

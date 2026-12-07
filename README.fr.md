@@ -4,7 +4,7 @@
 
 # SpaLink for Bestway
 
-Pilotez votre spa Bestway depuis Home Assistant, en local lorsque le modèle le permet, avec une connexion cloud facultative.
+Pilotez votre spa Bestway depuis Home Assistant, sans compte Bestway pour les modèles locaux compatibles.
 
 [![Ouvrir dans le Marketplace Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Estcool9&repository=SpaLink&category=integration)
 
@@ -19,6 +19,7 @@ Pilotez votre spa Bestway depuis Home Assistant, en local lorsque le modèle le 
 | Bulles : Arrêt / Moyen / Fort | Code d'erreur, actualisation et export diagnostic |
 
 - Un appareil par spa, identifiants stables, traductions françaises et anglaises.
+- Découverte locale sans compte ou saisie de l’adresse IP pour le Hydrojet Pro validé.
 - LAN prioritaire, reconnexion automatique et confirmation des commandes. Aucun rejeu automatique d'une écriture incertaine.
 - Fréquence d'actualisation réglable et secours cloud en lecture seule facultatif.
 
@@ -26,23 +27,24 @@ Pilotez votre spa Bestway depuis Home Assistant, en local lorsque le modèle le 
 
 | Connexion | Prise en charge |
 | --- | --- |
-| LAN local (Gizwits) | Expérimental, validé sur un contrôleur Hydrojet Pro |
+| LAN local (Gizwits) | Sans compte ; expérimental, validé sur un contrôleur Hydrojet Pro |
 | Compte Bestway Connect | Cloud V01/V02 ; fonctionnalités variables selon le modèle |
 | Ancienne méthode visiteur | Conservée pour les installations existantes |
 
-Home Assistant **2026.11 ou supérieur**. La configuration initiale nécessite Bestway Connect. Les sécurités du fabricant restent indispensables.
+Home Assistant **2026.11 ou supérieur**. Le spa doit déjà être connecté au Wi-Fi. Seule la configuration cloud nécessite un compte Bestway Connect. Les sécurités du fabricant restent indispensables.
 
 ## Installation
 
-1. Ouvrez **Paramètres → Marketplace → Ajouter depuis un lien** et saisissez `https://github.com/Estcool9/SpaLink`. Installez la dernière version.
+1. Ouvrez **Paramètres → Marketplace → Ajouter depuis un lien** et saisissez `https://github.com/Estcool9/SpaLink`. Installez la dernière version (activez les préversions pour la bêta 0.2.0).
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration → SpaLink for Bestway**.
-3. Connectez votre compte Bestway Connect, choisissez le spa et vérifiez le type de connexion.
+3. Choisissez **Réseau local (sans compte Bestway)** pour un Hydrojet Pro compatible, ou le compte Bestway Connect pour les modèles cloud.
+4. Découvrez le spa ou saisissez son adresse IPv4 privée, puis confirmez l’appareil détecté.
 
 Avec HACS, ajoutez la même URL comme dépôt personnalisé de type Intégration. Le référencement dans le catalogue par défaut est en attente.
 
 ## Réglages
 
-Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LAN ; 30 à 120 s en cloud) et les options de connexion. Par défaut : 30 s en LAN, 60 s en cloud. En cas de panne LAN, le secours cloud facultatif est en lecture seule : les commandes restent indisponibles jusqu'à la reconnexion locale. Désactivez ce secours pour un fonctionnement uniquement local après la configuration. La latence mesure une requête complète, pas un ping.
+Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LAN ; 30 à 120 s en cloud) et les options de connexion. Par défaut : 30 s en LAN, 60 s en cloud. En cas de panne LAN, le secours cloud facultatif est en lecture seule : les commandes restent indisponibles jusqu'à la reconnexion locale. Le mode sans compte ne crée aucune session cloud. Une configuration compatible existante peut passer au local via **Reconfigurer** : les identifiants des entités sont conservés, mais les identifiants cloud sont retirés de la configuration active après confirmation. La latence mesure une requête complète, pas un ping.
 
 ## Aide
 
