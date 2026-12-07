@@ -3,6 +3,7 @@ import logging
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers import selector
 from homeassistant.core import callback
 
 from .const import (
@@ -15,6 +16,9 @@ from .const import (
     CONF_PRODUCT_KEY,
     CONF_REGION,
     CONF_USE_LOCAL_LAN,
+    CONF_CLOUD_FALLBACK,
+    CONF_SCAN_INTERVAL,
+    poll_interval,
     DOMAIN,
     supports_local_lan,
 )
@@ -85,7 +89,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         schema = vol.Schema({
             vol.Required(CONF_EMAIL): str,
-            vol.Required(CONF_PASSWORD): str,
+            vol.Required(CONF_PASSWORD): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
             vol.Required(CONF_REGION, default="EU"): vol.In(list(ACCOUNT_ENDPOINTS)),
         })
         return self.async_show_form(step_id="account", data_schema=schema, errors=errors)
@@ -135,7 +139,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_PASSWORD: user_input[CONF_PASSWORD],
                 CONF_REGION: entry.data[CONF_REGION],
             }
-            _devices, error = await self._login_and_list(account)
+            devices, error = await self._login_and_list(account)
+            if not error and not any(str(device.get("mac", "")).casefold() == str(entry.data.get(CONF_MAC, "")).casefold() and str(device.get("product_key", "")).casefold() == str(entry.data.get(CONF_PRODUCT_KEY, "")).casefold() for device in devices):
+                error = "spa_not_found"
             if error:
                 errors["base"] = error
             else:
@@ -145,7 +151,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         return self.async_show_form(
             step_id="reauth_confirm",
-            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): str}),
+            data_schema=vol.Schema({vol.Required(CONF_PASSWORD): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD))}),
             description_placeholders={"email": entry.data[CONF_EMAIL]},
             errors=errors,
         )
@@ -185,16 +191,21 @@ class BestwaySpaOptionsFlow(config_entries.OptionsFlow):
     """Options flow to enable the experimental model-specific LAN backend."""
 
     async def async_step_init(self, user_input=None):
-        if not supports_local_lan(self.config_entry.data.get(CONF_PRODUCT_KEY)):
-            return self.async_abort(reason="lan_unsupported")
+        entry = self.config_entry
+        supported = supports_local_lan(entry.data.get(CONF_PRODUCT_KEY)) and bool(entry.data.get(CONF_MAC))
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
-
-        enabled = self.config_entry.options.get(
-            CONF_USE_LOCAL_LAN,
-            self.config_entry.data.get(CONF_USE_LOCAL_LAN, False),
+            updated = {**entry.options, **user_input}
+            if not supported:
+                updated[CONF_USE_LOCAL_LAN] = False
+            enabled = supported and updated.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False))
+            updated[CONF_SCAN_INTERVAL] = poll_interval(updated, enabled)
+            return self.async_create_entry(title="", data=updated)
+        enabled = supported and entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False))
+        fields = {}
+        if supported:
+            fields[vol.Required(CONF_USE_LOCAL_LAN, default=enabled)] = bool
+            fields[vol.Required(CONF_CLOUD_FALLBACK, default=entry.options.get(CONF_CLOUD_FALLBACK, True))] = bool
+        fields[vol.Required(CONF_SCAN_INTERVAL, default=poll_interval(entry.options, enabled))] = selector.NumberSelector(
+            selector.NumberSelectorConfig(min=15 if supported else 30, max=120, step=5, mode=selector.NumberSelectorMode.BOX, unit_of_measurement="s")
         )
-        schema = vol.Schema({
-            vol.Required(CONF_USE_LOCAL_LAN, default=enabled): bool,
-        })
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))

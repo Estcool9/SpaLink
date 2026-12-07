@@ -9,7 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .coordinator import SpaLinkCoordinator
 from .adaptive_api import PreferredLanAPI
 
-from .const import AUTH_ACCOUNT, AUTH_LEGACY, CONF_AUTH_METHOD, CONF_USE_LOCAL_LAN, DOMAIN, supports_local_lan
+from .const import AUTH_ACCOUNT, AUTH_LEGACY, CONF_AUTH_METHOD, CONF_USE_LOCAL_LAN, CONF_CLOUD_FALLBACK, DOMAIN, supports_local_lan
 from .local_api import BestwayLocalAPI
 from .spa_api import (
     BestwayAccountAPI,
@@ -31,7 +31,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if entry.data.get(CONF_AUTH_METHOD, AUTH_LEGACY) == AUTH_ACCOUNT:
         cloud_api = BestwayAccountAPI(session, entry.data)
         if entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)) and entry.data.get("mac") and supports_local_lan(entry.data.get("product_key")):
-            api = PreferredLanAPI(BestwayLocalAPI(entry.data), cloud_api)
+            api = PreferredLanAPI(BestwayLocalAPI(entry.data), cloud_api, allow_cloud_fallback=entry.options.get(CONF_CLOUD_FALLBACK, True))
         else:
             api = cloud_api
             try:

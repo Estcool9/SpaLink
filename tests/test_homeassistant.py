@@ -160,3 +160,52 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
         for mode,level in zip(OPTIONS,(0,40,100)):
             await ent.async_select_option(mode);coord.async_command.assert_awaited_with('wave_state',level)
         self.assertIsNone(ent._option({'wave_state':None}));self.assertIsNone(ent._option({'wave_state':-1}))
+
+    async def test_lan_only_never_contacts_cloud(self):
+        local=Mock(get_status=AsyncMock(side_effect=[BestwayLocalError('offline'),{'power_state':1}]))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock())
+        api=PreferredLanAPI(local,cloud,allow_cloud_fallback=False)
+        with self.assertRaises(BestwayLocalError):await api.get_status()
+        self.assertFalse(api.control_available)
+        self.assertEqual(await api.get_status(),{'power_state':1})
+        cloud.get_status.assert_not_awaited()
+
+    async def test_cloud_failure_cooldown_does_not_prevent_lan_recovery(self):
+        local=Mock(get_status=AsyncMock(side_effect=[BestwayLocalError('offline'),BestwayLocalError('offline'),{'power_state':1}]))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock(side_effect=BestwayAuthError('expired')))
+        api=PreferredLanAPI(local,cloud)
+        with self.assertRaises(BestwayLocalError):await api.get_status()
+        with self.assertRaises(BestwayLocalError):await api.get_status()
+        cloud.get_status.assert_awaited_once()
+        self.assertEqual(await api.get_status(),{'power_state':1})
+
+    async def test_options_preserve_existing_preferences(self):
+        from custom_components.spalink_bestway.config_flow import BestwaySpaOptionsFlow
+        from unittest.mock import PropertyMock
+        entry=NS(data={'product_key':HYDROJET_PRO_PRODUCT_KEY,'mac':'001122334455'},options={'use_local_lan':True,'unrelated':True})
+        flow=BestwaySpaOptionsFlow();flow.async_create_entry=Mock(side_effect=lambda **k:k);flow.async_show_form=Mock(side_effect=lambda **k:k)
+        with patch.object(BestwaySpaOptionsFlow,'config_entry',new_callable=PropertyMock,return_value=entry):
+            form=await flow.async_step_init();self.assertEqual({str(k) for k in form['data_schema'].schema},{'scan_interval','use_local_lan','cloud_read_only_fallback'})
+            result=await flow.async_step_init({'scan_interval':15,'cloud_read_only_fallback':False})
+        self.assertEqual(result['data'],{'use_local_lan':True,'unrelated':True,'scan_interval':15,'cloud_read_only_fallback':False})
+
+    async def test_reauth_rejects_different_spa(self):
+        flow=ConfigFlow();entry=NS(data={'email':'user@example.invalid','region':'EU','mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY})
+        flow._get_reauth_entry=Mock(return_value=entry);flow._login_and_list=AsyncMock(return_value=([{'mac':'556677889900','product_key':HYDROJET_PRO_PRODUCT_KEY}],None))
+        flow.async_show_form=Mock(side_effect=lambda **k:k);flow.async_update_reload_and_abort=Mock()
+        result=await flow.async_step_reauth_confirm({'password':'test-only'})
+        self.assertEqual(result['errors'],{'base':'spa_not_found'});flow.async_update_reload_and_abort.assert_not_called()
+        flow._login_and_list.return_value=([{'mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY}],None)
+        await flow.async_step_reauth_confirm({'password':'test-only'});flow.async_update_reload_and_abort.assert_called_once()
+
+    async def test_translation_parity(self):
+        import json,string
+        from pathlib import Path
+        base=Path(integration.__file__).parent/'translations'
+        def leaves(d,prefix=()):
+            return {k:v for key,value in d.items() for k,v in (leaves(value,prefix+(key,)).items() if isinstance(value,dict) else [(prefix+(key,),value)])}
+        en,fr=(leaves(json.loads((base/f'{lang}.json').read_text())) for lang in ('en','fr'))
+        self.assertEqual(en.keys(),fr.keys())
+        for k in en:
+            self.assertTrue(en[k] and fr[k],k)
+            self.assertEqual({v for _,v,_,_ in string.Formatter().parse(en[k]) if v},{v for _,v,_,_ in string.Formatter().parse(fr[k]) if v},k)

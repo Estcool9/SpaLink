@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Configurable polling interval, with conservative cloud and LAN limits.
+- Optional LAN-only operation; read-only cloud fallback can be disabled. Back off failed fallback calls while continuing local recovery.
+- Password fields are masked; verify device identity during reauthentication and handle repeated token rejection correctly.
+- Avoid repeatedly requesting optional firmware metadata after an unsupported response.
+- Bilingual translated action errors, options, state icons and complete user guides.
+- Existing settings and entity IDs retained.
+
 ## 0.1.1
 
 - Recover preferred LAN automatically after startup/network outages; cloud fallback is read-only to avoid stale-shadow control.

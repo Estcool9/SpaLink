@@ -28,3 +28,16 @@ HYDROJET_PRO_PRODUCT_KEY = "3d718ac2d47f45778e591614ced793da"
 def supports_local_lan(product_key):
     """Only the validated Hydrojet Pro product may use this byte layout."""
     return isinstance(product_key, str) and product_key.lower() == HYDROJET_PRO_PRODUCT_KEY
+
+CONF_CLOUD_FALLBACK = "cloud_read_only_fallback"
+CONF_SCAN_INTERVAL = "scan_interval"
+
+
+def poll_interval(options, prefer_lan):
+    """Clamp configured polling to safe bounds, preserving existing defaults."""
+    default = 30 if prefer_lan else 60
+    minimum = 15 if prefer_lan else 30
+    try:
+        return max(minimum, min(120, int(options.get(CONF_SCAN_INTERVAL, default))))
+    except (ValueError, TypeError, OverflowError):
+        return default

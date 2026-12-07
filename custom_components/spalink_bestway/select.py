@@ -20,7 +20,6 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
     has_entity_name = True
     _attr_options = OPTIONS
-    _attr_icon = "mdi:chart-bubble"
 
     def __init__(self, coordinator, api, title, device_id):
         super().__init__(coordinator)
@@ -63,14 +62,14 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
 
     async def async_select_option(self, option: str):
         if option not in OPTIONS:
-            raise HomeAssistantError("Unsupported bubble mode")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unsupported_bubble_mode")
         if self._direct_levels():
             await self.coordinator.async_command("wave_state", {"off": 0, "medium": 40, "high": 100}[option])
             return
         # Legacy step-based controller: confirm each transition before the next.
         async with self.coordinator.command_lock:
             if self.current_option is None:
-                raise HomeAssistantError("Unknown bubble state; refresh the spa before selecting a mode")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unknown_bubble_state")
             if self.current_option == option:
                 return
             if self.current_option != "off":

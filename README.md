@@ -1,57 +1,54 @@
+<p align="center">
+  <img src="custom_components/spalink_bestway/brand/icon.png" width="96" alt="SpaLink icon">
+</p>
+
 # SpaLink for Bestway
 
-<p align="center"><img src="custom_components/spalink_bestway/brand/icon.png" alt="SpaLink" width="120"></p>
+Control your Bestway spa from Home Assistant — locally when supported, with optional cloud connectivity.
 
-Independent Home Assistant custom integration for Bestway smart spas. Cloud compatibility with the Bestway Connect account gateway (V01 and V02), plus experimental local Gizwits LAN control on the validated Hydrojet Pro model.
-
-<!-- MARKDOWN FOR GITHUB -->
 [![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Estcool9&repository=SpaLink&category=integration)
 [![Validation](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml/badge.svg)](https://github.com/Estcool9/SpaLink/actions/workflows/validate.yml)
 
+**English** · [Français](README.fr.md) · [Releases](https://github.com/Estcool9/SpaLink/releases) · [Report an issue](https://github.com/Estcool9/SpaLink/issues)
+
 ## Features
 
-- Bestway Connect email/password and legacy visitor-ID setup.
-- Cloud V01/V02 mapping inherited from upstream 1.5.2.
-- Prefer local LAN on newly configured, validated Hydrojet Pro models; cloud-only for other models. The Configure option controls LAN preference.
-- Local status retries with bounded backoff and rediscovery; optional firmware metadata is non-blocking.
-- Local writes require ACK and status read-back. Uncertain writes are never automatically replayed.
-- Thermostat (water temperature, target and heating), power, filtration, Hydrojet and a single bubble-level selector (Off / Medium / High, translated in the UI).
-- Useful diagnostics: transport, status request latency (milliseconds, not a ping), last successful sync, fault code and API reachability. A read-only refresh button and redacted diagnostic download.
-- Cloud commands require a matching reported status, with bounded read-only verification; no uncertain write replay.
-- French and English configuration.
-- One Home Assistant device per spa, with stable entity identifiers and grouped diagnostic sensors.
-- No filter or chlorine reminder entities; use Home Assistant automations if desired.
+| Control | Diagnostics |
+| --- | --- |
+| Thermostat: current and target temperature, heating | Connection and transport |
+| Power, filtration and Hydrojet | Request latency and last successful sync |
+| Bubbles: Off / Medium / High | Fault code, refresh and diagnostic export |
 
-## Installation — Home Assistant Marketplace (2026.11+)
+- One device per spa, with stable entity IDs and English/French translations.
+- LAN-first, automatic reconnection and confirmed commands. No automatic replay of uncertain writes.
+- Adjustable polling and optional read-only cloud fallback.
 
-1. In Home Assistant, open **Settings → Marketplace** and select **Add from link**. Connect GitHub if prompted.
-2. Enter `https://github.com/Estcool9/SpaLink`, choose Integration if asked, then open SpaLink for Bestway and select Install. Choose the current published version.
-3. Follow the setup prompt or open Settings → Devices & services → Add integration → SpaLink for Bestway. Restart only if Home Assistant requests it.
-4. Sign in, choose the spa, and check the local LAN preference in Configure for the supported Hydrojet Pro.
-5. Check the connection type and verify status before operating equipment.
+## Compatibility
 
-SpaLink is an independent community integration, an early 0.x community release. LAN control remains experimental. It is not yet listed by default in the Marketplace catalog; you can add it from its link. It is not built into Core, audited or supported by the Home Assistant project. Older HACS installs can use the custom repository route if their Home Assistant version meets the manifest requirements. This integration is not a replacement for the manufacturer's safety controls.
+| Connection | Support |
+| --- | --- |
+| Local LAN (Gizwits) | Experimental; validated on one Hydrojet Pro controller |
+| Bestway Connect account | Cloud V01/V02; model capabilities vary |
+| Legacy visitor configuration | Retained for existing installations |
 
-## Installation en français
+Home Assistant **2026.11+**. Initial account setup requires Bestway Connect. The integration does not bypass the manufacturer's safety controls.
 
-Dans Home Assistant 2026.11 ou supérieur : **Paramètres → Marketplace → Ajouter depuis un lien**. Saisissez `https://github.com/Estcool9/SpaLink`, ouvrez la fiche SpaLink et installez la version bêta si souhaité. Configurez votre compte Bestway dans Appareils et services. Le LAN est privilégié automatiquement pour le Hydrojet Pro compatible ; vérifiez ce réglage dans Configurer. Ne laissez pas l'ancienne intégration piloter le même spa simultanément.
+## Install
 
-## Updating to 0.1.1
+1. Open **Settings → Marketplace → Add from link** and enter `https://github.com/Estcool9/SpaLink`. Install the latest release.
+2. Open **Settings → Devices & services → Add integration → SpaLink for Bestway**.
+3. Sign in with Bestway Connect, choose the spa, and confirm the connection type.
 
-Bubble select option IDs are now `off`, `medium`, `high` (formerly `Off`, `L1`, `L2`). Update references in YAML, automations, scripts and dashboard option filters. The entity ID and physical intensity mapping are unchanged. Existing LAN preference is preserved. No reconfiguration is needed.
+For HACS, add the same URL as a custom integration repository. Default catalog inclusion is pending.
 
-## Updating from SpaLink betas
+## Configure
 
-Beta.2 merged duplicate devices and removed reminders. Version 0.1.0 removes redundant heater and bubbles switches, target-temperature number, duplicate water temperature and Hydrojet sensors, and optional firmware/OTA sensor clutter. The thermostat is the single source for water and target temperatures and heating. Use the existing climate entity and bubble selector in automations. Remaining IDs are preserved. The latency reflects the duration of a successful status request, and the cloud may still expose stale shadow data. Update from the Marketplace and restart if requested.
+Open the integration's **Configure** dialog to change the polling interval (15–120 s for LAN; 30–120 s for cloud) or the connection settings. The default is 30 s LAN / 60 s cloud. With LAN selected, the spa automatically reconnects; optional cloud fallback is read-only and controls stay unavailable until local communication recovers. Disable fallback for LAN-only operation after setup. Latency measures a full status request, not network ping.
 
-## Migration from New Bestway Spa
+## Help
 
-The new domain is `spalink_bestway`. Do not run both integrations against the same spa simultaneously. Back up Home Assistant, disable the old config entry, configure SpaLink separately and update dashboards/automations for new entity IDs. Keep the old integration disabled until validation is complete; rollback by disabling SpaLink and re-enabling the old entry. No registry editing or credential copying is required.
+- [Troubleshooting and migration](docs/USER_GUIDE.md)
+- [LAN protocol notes](docs/HYDROJET_PRO_LAN.md)
+- [Changelog](CHANGELOG.md)
 
-## Compatibility and safety
-
-Local protocol support has been observed on one Hydrojet Pro controller (packet version 4); it is not guaranteed for all revisions. When LAN is preferred, each poll attempts LAN first and automatically recovers it after an outage or restart. Cloud shadow fallback is read-only; the controls become unavailable until LAN recovers. Cloud data can lag behind the real device. Disable LAN preference explicitly if you want cloud control. No automatic write replay is implemented. Do not bypass physical safety interlocks; check the spa display and manual if faults occur. Never share credentials, MAC addresses, private IPs or raw packets in issues.
-
-## Credits and license
-
-Derived from [M1R4G376/New_bestway_spa](https://github.com/M1R4G376/New_bestway_spa) under MIT. Credits to the upstream contributors and referenced protocol projects, including cdpuk/ha-bestway and jimsawinner/ha-bestway. SpaLink is an independent community project, not affiliated with Bestway or Home Assistant. See LICENSE.
+Independent community project, not affiliated with Bestway or Home Assistant. MIT license. Based on [New_bestway_spa](https://github.com/M1R4G376/New_bestway_spa), with protocol work credited to [cdpuk/ha-bestway](https://github.com/cdpuk/ha-bestway) and [jimsawinner/ha-bestway](https://github.com/jimsawinner/ha-bestway).

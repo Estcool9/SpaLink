@@ -53,7 +53,8 @@
       "invalid_auth": "Invalid email or password",
       "cannot_connect": "Failed to connect",
       "no_devices": "No spa found on this account (all regions tried). Open the Bestway Connect app logged in with this same account and check you can control the spa; if it is missing, share it with this account, then try again.",
-      "unknown": "Unknown error"
+      "unknown": "Unknown error",
+      "spa_not_found": "The configured spa is no longer on this account."
     },
     "abort": {
       "already_configured": "This spa is already configured.",
@@ -119,15 +120,37 @@
   "options": {
     "step": {
       "init": {
-        "title": "Local connection",
-        "description": "Prefer LAN for the validated Hydrojet Pro, with automatic recovery. Cloud fallback is read-only. Disable this option to explicitly use cloud control.",
+        "title": "Connection and polling",
+        "description": "Choose LAN for a supported Hydrojet Pro, optionally with a read-only cloud fallback. Minimum polling interval is 15 s for LAN and 30 s for cloud.",
         "data": {
-          "use_local_lan": "Enable local LAN control"
+          "use_local_lan": "Enable local LAN control",
+          "cloud_read_only_fallback": "Read-only cloud fallback",
+          "scan_interval": "Polling interval"
         }
       }
     },
     "abort": {
       "lan_unsupported": "The validated LAN protocol is not supported for this model."
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "Command {command} failed. Check the spa state."
+    },
+    "command_unconfirmed": {
+      "message": "Command {command} was not confirmed. It may have been applied; check the spa."
+    },
+    "unsupported_bubble_mode": {
+      "message": "Unsupported bubble mode."
+    },
+    "unknown_bubble_state": {
+      "message": "Unknown bubble state. Refresh the spa before selecting a mode."
+    },
+    "temperature_out_of_range": {
+      "message": "Requested temperature is outside the spa limits."
+    },
+    "unsupported_hvac_mode": {
+      "message": "Unsupported heating mode."
     }
   }
 }

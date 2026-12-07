@@ -9,6 +9,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .spa_api import BestwayAccountAPI, BestwayAuthError
+from .const import DOMAIN, poll_interval
 
 _LOGGER = logging.getLogger(__name__)
 STATUS_KEYS = ("power_state", "heater_state", "filter_state", "wave_state", "hydrojet_state", "water_temperature", "temperature_setting")
@@ -35,7 +36,7 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
         self.api = api
         self.command_lock = asyncio.Lock()
         self.transport = api.transport if getattr(api, "prefers_lan", False) is True else ("LAN (Gizwits)" if getattr(api, "is_local", False) else ("Cloud (Bestway Connect)" if isinstance(api, BestwayAccountAPI) else "Cloud (legacy)"))
-        super().__init__(hass, _LOGGER, config_entry=entry, name="SpaLink", update_interval=timedelta(seconds=30 if getattr(api, "is_local", False) or getattr(api, "prefers_lan", False) is True else 60))
+        super().__init__(hass, _LOGGER, config_entry=entry, name="SpaLink", update_interval=timedelta(seconds=poll_interval(entry.options, getattr(api, "is_local", False) is True or getattr(api, "prefers_lan", False) is True)))
 
     async def _async_update_data(self):
         start = time.monotonic()
@@ -65,12 +66,12 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
         try:
             result = await self.api.set_state(key, value)
         except Exception as err:
-            raise HomeAssistantError(f"SpaLink command {key} failed ({type(err).__name__}); verify the spa state") from err
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_failed", translation_placeholders={"command": key}) from err
         if result is False or result is None:
-            raise HomeAssistantError(f"SpaLink did not confirm {key}; verify the spa state")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_unconfirmed", translation_placeholders={"command": key})
         if getattr(self.api, "writes_are_local", False) is True or getattr(self.api, "is_local", False):
             if not isinstance(result, dict) or not check(result):
-                raise HomeAssistantError(f"SpaLink did not confirm {key} via LAN")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_unconfirmed", translation_placeholders={"command": key})
             metrics = {k: self.data[k] for k in METRIC_KEYS if self.data and k in self.data}
             if getattr(self.api, "prefers_lan", False) is True:
                 self.transport = self.api.transport
@@ -82,4 +83,4 @@ class SpaLinkCoordinator(DataUpdateCoordinator):
             await self.async_refresh()
             if self.last_update_success and check(self.data or {}):
                 return
-        raise HomeAssistantError(f"SpaLink cloud did not confirm {key}; the command may have been applied")
+        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_unconfirmed", translation_placeholders={"command": key})
