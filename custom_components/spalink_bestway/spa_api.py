@@ -308,6 +308,8 @@ class BestwayAccountAPI:
                 if method != "GET":
                     raise BestwayApiError("Control request rejected; reauthenticated without replaying the write")
                 continue
+            if code == "505":
+                raise BestwayAuthError("Bestway account session rejected after reauthentication")
             raise BestwayApiError(f"Bestway {method} request rejected (code {code})")
 
         raise BestwayAuthError("Re-authentication did not yield a valid session")
@@ -338,8 +340,8 @@ class BestwayAccountAPI:
         if not devices:
             # Visible without debug logging, so users can report the shape
             _LOGGER.warning(
-                "No spa found in the Bestway device list (region %s). Response: %s",
-                self.region, json.dumps(_scrub(data), ensure_ascii=False)[:2000],
+                "No spa found in the Bestway device list (region %s)",
+                self.region,
             )
         return devices
 

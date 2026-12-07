@@ -39,6 +39,7 @@ class BestwayLocalAPI:
         self._configured_ip = config.get("local_ip")
         self._host: str | None = self._configured_ip
         self._info: dict[str, str] = {}
+        self._info_attempted = False
         self._lock = threading.Lock()
         self._sequence = int(time.monotonic() * 1000) & 0xFFFFFFFF
 
@@ -215,11 +216,13 @@ class BestwayLocalAPI:
                 try:
                     sock = self._connect_and_login()
                     # Optional firmware metadata must not prevent status polling.
-                    try:
-                        self._read_info(sock)
-                    except (OSError, BestwayLocalError):
-                        sock.close()
-                        sock = self._connect_and_login()
+                    if not self._info_attempted:
+                        self._info_attempted = True
+                        try:
+                            self._read_info(sock)
+                        except (OSError, BestwayLocalError):
+                            sock.close()
+                            sock = self._connect_and_login()
                     return self._normalise(self._read_raw_status(sock))
                 except (OSError, BestwayLocalError) as err:
                     last_error = err

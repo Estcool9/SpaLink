@@ -53,7 +53,8 @@
       "invalid_auth": "E-mail ou mot de passe invalide",
       "cannot_connect": "Connexion impossible",
       "no_devices": "Aucun spa trouvé sur ce compte (toutes les régions essayées). Ouvrez l'application Bestway Connect connecté avec ce même compte et vérifiez que vous pouvez piloter le spa ; s'il n'apparaît pas, partagez-le avec ce compte, puis réessayez.",
-      "unknown": "Erreur inconnue"
+      "unknown": "Erreur inconnue",
+      "spa_not_found": "Le spa configuré ne figure plus dans ce compte."
     },
     "abort": {
       "already_configured": "Ce spa est déjà configuré.",
@@ -119,15 +120,37 @@
   "options": {
     "step": {
       "init": {
-        "title": "Connexion locale",
-        "description": "LAN prioritaire pour le Hydrojet Pro compatible, récupération automatique. En cas de panne LAN, le cloud est en lecture seule. Désactivez cette option pour le contrôle cloud.",
+        "title": "Connexion et actualisation",
+        "description": "Choisissez la connexion locale pour le Hydrojet Pro compatible et, si souhaité, un secours cloud en lecture seule. La fréquence minimale est de 15 s en LAN et 30 s en cloud.",
         "data": {
-          "use_local_lan": "Activer le contrôle local LAN"
+          "use_local_lan": "Activer le contrôle local LAN",
+          "cloud_read_only_fallback": "Secours cloud en lecture seule",
+          "scan_interval": "Intervalle d’actualisation"
         }
       }
     },
     "abort": {
       "lan_unsupported": "Ce modèle ne prend pas en charge le protocole LAN validé."
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "Échec de la commande {command}. Vérifiez l’état du spa."
+    },
+    "command_unconfirmed": {
+      "message": "Commande {command} non confirmée. Elle a peut-être été appliquée ; vérifiez le spa."
+    },
+    "unsupported_bubble_mode": {
+      "message": "Mode de bulles non pris en charge."
+    },
+    "unknown_bubble_state": {
+      "message": "État des bulles inconnu. Actualisez le spa avant de choisir un mode."
+    },
+    "temperature_out_of_range": {
+      "message": "La température demandée dépasse les limites du spa."
+    },
+    "unsupported_hvac_mode": {
+      "message": "Mode de chauffage non pris en charge."
     }
   }
 }

@@ -73,3 +73,21 @@ class RegressionTests(unittest.TestCase):
     def test_missing_lan_value_is_not_confirmation(self):
         self.assertFalse(local.BestwayLocalAPI._verify('filter_state',0,{}))
         self.assertFalse(local.BestwayLocalAPI._verify('heater_state',0,{'heater_state':None}))
+
+    def test_poll_interval_bounds(self):
+        self.assertEqual(const.poll_interval({},True),30)
+        self.assertEqual(const.poll_interval({},False),60)
+        self.assertEqual(const.poll_interval({'scan_interval':5},True),15)
+        self.assertEqual(const.poll_interval({'scan_interval':15},False),30)
+        self.assertEqual(const.poll_interval({'scan_interval':300},True),120)
+        self.assertEqual(const.poll_interval({'scan_interval':None},True),30)
+
+    def test_optional_metadata_attempted_once(self):
+        api=local.BestwayLocalAPI({'mac':'001122334455'})
+        api._connect_and_login=Mock(side_effect=[Mock(),Mock(),Mock()])
+        api._read_info=Mock(side_effect=socket.timeout())
+        api._read_raw_status=Mock(return_value=bytes(45))
+        self.assertTrue(api._get_status_sync()['is_online'])
+        self.assertTrue(api._get_status_sync()['is_online'])
+        api._read_info.assert_called_once()
+        self.assertEqual(api._connect_and_login.call_count,3)

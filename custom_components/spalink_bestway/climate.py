@@ -117,14 +117,14 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
         if temperature is not None:
             value = int(round(temperature))
             if not self.min_temp <= value <= self.max_temp:
-                raise HomeAssistantError("Requested temperature is outside the spa limits")
+                raise HomeAssistantError(translation_domain=DOMAIN, translation_key="temperature_out_of_range")
             await self.coordinator.async_command("temperature_setting", value)
         if kwargs.get("hvac_mode") is not None:
             await self.async_set_hvac_mode(kwargs["hvac_mode"])
 
     async def async_set_hvac_mode(self, hvac_mode):
         if hvac_mode not in self.hvac_modes:
-            raise HomeAssistantError("Unsupported spa HVAC mode")
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="unsupported_hvac_mode")
         await self.coordinator.async_command("heater_state", int(hvac_mode == HVACMode.HEAT))
 
     async def async_turn_on(self):
