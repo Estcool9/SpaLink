@@ -13,6 +13,7 @@ python -m pip install aiohttp
 python -m unittest discover -s tests -v
 python -m compileall -q custom_components/spalink_bestway
 git diff --check
+python scripts/check_distribution.py
 ```
 
 Outside the HA runtime the HA-dependent tests are intentionally skipped. Do not count skips as passing. For the full v0.2.0 runtime baseline, use Docker with the repository mounted read-only:
@@ -23,7 +24,7 @@ docker run --rm -v "$PWD:/repo:ro" -w /repo --entrypoint python \
   -m unittest discover -s tests -v
 ```
 
-Check the actual minimum version in hacs.json and current workflows in .github/workflows/. Run the full suite on supported versions when changing HA APIs. GitHub Actions currently validates unit tests, HA runtime, Hassfest and HACS. Test cases must use synthetic fixtures, mocks or isolated local fake servers; public CI must never need a real spa or private credentials.
+Check the actual minimum version in hacs.json and current workflows in .github/workflows/. The validation matrix covers 2026.11.0 (minimum) and 2026.12.0; keep it aligned with the declared minimum and a current stable version. Run the full suite on supported versions when changing HA APIs. GitHub Actions currently validates unit tests, HA runtime, Hassfest and HACS. Test cases must use synthetic fixtures, mocks or isolated local fake servers; public CI must never need a real spa or private credentials.
 
 See [test plan](docs/TEST_PLAN.md) for what is and is not validated. Hardware tests require separate authorization and safe operating conditions.
 

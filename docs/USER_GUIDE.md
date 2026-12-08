@@ -2,6 +2,8 @@
 
 ## English
 
+- **Removal:** review and disable automations that control the spa; remove the SpaLink config entry in Settings > Devices & services, then uninstall SpaLink from HACS/Marketplace (or remove only its custom integration folder after backing up and stopping Home Assistant for manual installations). Restart Home Assistant. This removes HA control, not the spa Wi-Fi configuration or Bestway account. Review any remaining dashboard references. Do not delete the entry if you only want to change connection mode.
+
 - **Account-free setup:** choose Local network in the integration setup. Discovery uses Home Assistant’s enabled IPv4 adapters. If broadcast cannot cross a router or VLAN, enter the spa’s private IPv4 address. The spa must already be on Wi-Fi; Wi-Fi provisioning is not implemented. Only a discovered supported Hydrojet Pro is accepted. A local status read validates the setup.
 - **Convert an existing compatible entry:** back up Home Assistant, select Reconfigure from the entry menu, verify the same spa is found, and explicitly confirm LAN-only mode. This removes account credentials from the active entry and preserves entity IDs. It does not erase older backups. Returning to cloud requires account setup again. Do not create two entries for the same spa.
 
@@ -17,6 +19,8 @@
 - **Limitations:** the local protocol is experimental and model-gated. Cloud status can lag; not every spa supports every control. Firmware updates and fault resets are not implemented. Check the spa display and manual for faults.
 
 ## Français
+
+- **Désinstallation :** vérifiez et désactivez les automatisations qui pilotent le spa, supprimez la configuration SpaLink dans Paramètres > Appareils et services, puis désinstallez SpaLink depuis HACS/Marketplace (ou retirez uniquement son dossier d’intégration après sauvegarde et arrêt de Home Assistant pour une installation manuelle). Redémarrez Home Assistant et vérifiez les références restantes dans les tableaux de bord. Cela retire le contrôle HA, pas le Wi-Fi ni le compte Bestway. Pour changer le mode de connexion, utilisez Reconfigurer plutôt que de supprimer l’entrée.
 
 - **Configuration sans compte :** choisissez Réseau local dans l’assistant de configuration. La découverte utilise les interfaces IPv4 activées dans Home Assistant. Si un routeur ou VLAN bloque les diffusions, saisissez l’adresse IPv4 privée du spa. Il doit déjà être connecté au Wi-Fi ; la configuration Wi-Fi du spa lui-même n’est pas implémentée. Seul un Hydrojet Pro compatible détecté est accepté, après lecture de validation.
 - **Convertir une configuration existante :** sauvegardez Home Assistant, choisissez Reconfigurer dans le menu de l’intégration, vérifiez que le même spa est retrouvé et confirmez le mode exclusivement local. Les identifiants cloud sont retirés de la configuration active et les entités conservées. Les anciennes sauvegardes ne sont pas effacées. Le retour au cloud nécessite une nouvelle configuration de compte. Ne créez pas deux configurations pour le même spa.

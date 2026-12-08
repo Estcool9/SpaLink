@@ -104,6 +104,10 @@ Request a sanitized compatibility report via the issue template: model/generatio
 
 **Acceptance:** blueprint inputs validate, unavailable sensor disables automated heating, manual override wins, no automatic changes to a user's dashboard or automation configuration.
 
+## Home Assistant Core contribution track
+
+See [submission readiness](docs/SUBMISSION_READINESS.md) for the HACS checklist, applicable Bronze requirements, external library publication and the minimal single-platform Core contribution sequence (CORE-01 through CORE-06). The Core track must not destabilize the released custom integration.
+
 ## Research / later — not committed to a release
 
 ### RND-01 — Proactive discovery and local push

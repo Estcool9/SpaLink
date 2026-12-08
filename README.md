@@ -49,7 +49,7 @@ Open the integration's **Configure** dialog to change the polling interval (15鈥
 
 ## Development
 
-[Roadmap](ROADMAP.md) 路 [Contributing](CONTRIBUTING.md) 路 [Agent instructions](AGENTS.md) 路 [Architecture](docs/ARCHITECTURE.md)
+[Roadmap](ROADMAP.md) 路 [Contributing](CONTRIBUTING.md) 路 [Agent instructions](AGENTS.md) 路 [Architecture](docs/ARCHITECTURE.md) 路 [HACS / Core readiness](docs/SUBMISSION_READINESS.md)
 
 ## Help
 

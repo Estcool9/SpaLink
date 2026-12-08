@@ -2,6 +2,8 @@
 
 Read this file first, then [ROADMAP.md](ROADMAP.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). These instructions apply to the entire repository. They are guidance for humans and coding agents, not permission to access a user's network or devices.
 
+For HACS and Core contribution preparation, read [submission readiness](docs/SUBMISSION_READINESS.md). Core eligibility is a separate project; do not claim acceptance from HACS validation.
+
 ## Mission and baseline
 
 SpaLink for Bestway is an independent, local-first Home Assistant custom integration. The released baseline is v0.2.0 (8 December 2026): 59 automated tests in Home Assistant 2026.12.0, HACS and Hassfest passed, and read-only testing on one Hydrojet Pro. The release tag is the source of truth; check current main, issues, releases and CI before working. Do not treat this dated baseline as the latest version forever.

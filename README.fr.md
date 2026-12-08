@@ -48,7 +48,7 @@ Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LA
 
 ## Développement
 
-[Feuille de route](ROADMAP.md) · [Contribuer](CONTRIBUTING.md) · [Consignes pour les agents](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+[Feuille de route](ROADMAP.md) · [Contribuer](CONTRIBUTING.md) · [Consignes pour les agents](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Préparation HACS / Core](docs/SUBMISSION_READINESS.md)
 
 ## Aide
 
