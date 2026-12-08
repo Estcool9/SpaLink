@@ -1,0 +1,49 @@
+name: Bug report
+description: Report a reproducible SpaLink problem with sanitized evidence.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Never attach credentials, tokens, MAC addresses, private addresses/URLs or raw captures. Review diagnostic exports first. Do not run physical tests just to report a bug."
+  - type: input
+    id: versions
+    attributes:
+      label: SpaLink and Home Assistant versions
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Spa model and firmware (if known)
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection mode
+      options:
+        - Account-free local
+        - Account with LAN preference
+        - Cloud only
+        - Legacy
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior, actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized diagnostics or relevant logs
+      description: Remove secrets and network/device identifiers. Say whether the evidence is simulated, read-only, or an owner-supervised physical observation.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Before submitting
+      options:
+        - label: I reviewed the report for private or sensitive data.
+          required: true

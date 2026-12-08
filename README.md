@@ -47,6 +47,10 @@ For HACS, add the same URL as a custom integration repository. Default catalog i
 
 Open the integration's **Configure** dialog to change the polling interval (15–120 s for LAN; 30–120 s for cloud) or the connection settings. The default is 30 s LAN / 60 s cloud. With LAN selected, the spa automatically reconnects; optional cloud fallback is read-only and controls stay unavailable until local communication recovers. Account-free mode never creates a cloud session. Existing compatible entries can switch via **Reconfigure** after explicit confirmation; this keeps their entity IDs but removes cloud credentials from the active entry. Latency measures a full status request, not network ping. Refresh spa status requests a read only. A matching local state avoids a redundant actuator command.
 
+## Development
+
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+
 ## Help
 
 - [Troubleshooting and migration](docs/USER_GUIDE.md)
