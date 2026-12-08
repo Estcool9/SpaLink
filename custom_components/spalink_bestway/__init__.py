@@ -37,7 +37,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         session = async_get_clientsession(hass)
         cloud_api = BestwayAccountAPI(session, entry.data)
         if entry.options.get(CONF_USE_LOCAL_LAN, entry.data.get(CONF_USE_LOCAL_LAN, False)) and entry.data.get("mac") and supports_local_lan(entry.data.get("product_key")):
-            api = PreferredLanAPI(BestwayLocalAPI(entry.data), cloud_api, allow_cloud_fallback=entry.options.get(CONF_CLOUD_FALLBACK, True))
+            broadcasts = broadcast_targets(await network.async_get_adapters(hass))
+            api = PreferredLanAPI(BestwayLocalAPI(entry.data, broadcasts=broadcasts, require_identity=True), cloud_api, allow_cloud_fallback=entry.options.get(CONF_CLOUD_FALLBACK, True))
         else:
             api = cloud_api
             try:
@@ -70,7 +71,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         "device_info": _device_info(entry, coordinator.data),
     }
 
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
@@ -81,11 +81,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Apply option changes to the running integration."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 REMINDER_KEYS = {"filter_last_change", "chlorine_last_add"}

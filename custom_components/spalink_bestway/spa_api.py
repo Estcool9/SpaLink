@@ -33,6 +33,19 @@ def _unwrap_shadow(raw_data):
     return device_state if isinstance(device_state, dict) else {}
 
 
+def _online_value(value):
+    """Keep unknown connectivity unknown; normalize explicit flags."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (str, int)):
+        value = str(value).strip().lower()
+        if value in ("true", "1", "online"):
+            return True
+        if value in ("false", "0", "offline"):
+            return False
+    return None
+
+
 def normalize_shadow(raw_data):
     """Map a device shadow (legacy or account gateway) to the entity keys."""
     device_state = _unwrap_shadow(raw_data)
@@ -42,10 +55,10 @@ def normalize_shadow(raw_data):
         _LOGGER.debug("Normalized data (V01 vocabulary): %s", mapped)
         return mapped
 
-    is_online = device_state.get("is_online")
+    is_online = _online_value(device_state.get("is_online"))
     connect_type = device_state.get("ConnectType")
     if is_online is None and connect_type is not None:
-        is_online = str(connect_type).lower() == "online"
+        is_online = _online_value(connect_type)
 
     # ✅ Normalize keys to match sensor keys
     mapped = {
@@ -133,7 +146,7 @@ def _normalize_v01(state):
         "warning": None,
         "error_code": ",".join(errors) if errors else (0 if any(k in state for k in _E_CODE_KEYS[:-1]) else None),
         "hydrojet_state": None if state.get("jet") is None else int(bool(state.get("jet"))),
-        "is_online": True,
+        "is_online": _online_value(state.get("is_online", state.get("ConnectType"))),
     }
 
 

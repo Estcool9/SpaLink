@@ -2,6 +2,7 @@ import logging
 
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from .coordinator import controls_available
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,7 +44,7 @@ class BestwaySpaSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def is_on(self):
-        state = self.coordinator.data.get(self._key)
+        state = (self.coordinator.data or {}).get(self._key)
         if state is None:
             return None
         try:
@@ -53,7 +54,7 @@ class BestwaySpaSwitch(CoordinatorEntity, SwitchEntity):
 
     @property
     def available(self):
-        return super().available and getattr(self._api, "control_available", True) and self.coordinator.data.get(self._key) is not None
+        return super().available and controls_available(self.coordinator) and (self.coordinator.data or {}).get(self._key) is not None
 
     async def _set_switch_state(self, requested: int) -> None:
         await self.coordinator.async_command(self._key, requested)

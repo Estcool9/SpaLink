@@ -20,7 +20,7 @@ Pilotez votre spa Bestway depuis Home Assistant, sans compte Bestway pour les mo
 
 - Un appareil par spa, identifiants stables, traductions françaises et anglaises.
 - Découverte locale sans compte ou saisie de l’adresse IP pour le Hydrojet Pro validé.
-- LAN prioritaire, reconnexion automatique et confirmation des commandes. Aucun rejeu automatique d'une écriture incertaine.
+- LAN prioritaire, vérification de l’identité à chaque lecture et commande, reconnexion automatique et confirmation des commandes. Aucun rejeu automatique d'une écriture incertaine.
 - Fréquence d'actualisation réglable et secours cloud en lecture seule facultatif.
 
 ## Compatibilité
@@ -35,7 +35,7 @@ Home Assistant **2026.11 ou supérieur**. Le spa doit déjà être connecté au 
 
 ## Installation
 
-1. Ouvrez **Paramètres → Marketplace → Ajouter depuis un lien** et saisissez `https://github.com/Estcool9/SpaLink`. Installez la dernière version (activez les préversions pour la bêta 0.2.0).
+1. Ouvrez **Paramètres → Marketplace → Ajouter depuis un lien** et saisissez `https://github.com/Estcool9/SpaLink`. Installez la dernière version stable.
 2. Ouvrez **Paramètres → Appareils et services → Ajouter une intégration → SpaLink for Bestway**.
 3. Choisissez **Réseau local (sans compte Bestway)** pour un Hydrojet Pro compatible, ou le compte Bestway Connect pour les modèles cloud.
 4. Découvrez le spa ou saisissez son adresse IPv4 privée, puis confirmez l’appareil détecté.
@@ -44,7 +44,7 @@ Avec HACS, ajoutez la même URL comme dépôt personnalisé de type Intégration
 
 ## Réglages
 
-Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LAN ; 30 à 120 s en cloud) et les options de connexion. Par défaut : 30 s en LAN, 60 s en cloud. En cas de panne LAN, le secours cloud facultatif est en lecture seule : les commandes restent indisponibles jusqu'à la reconnexion locale. Le mode sans compte ne crée aucune session cloud. Une configuration compatible existante peut passer au local via **Reconfigurer** : les identifiants des entités sont conservés, mais les identifiants cloud sont retirés de la configuration active après confirmation. La latence mesure une requête complète, pas un ping.
+Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LAN ; 30 à 120 s en cloud) et les options de connexion. Par défaut : 30 s en LAN, 60 s en cloud. En cas de panne LAN, le secours cloud facultatif est en lecture seule : les commandes restent indisponibles jusqu'à la reconnexion locale. Le mode sans compte ne crée aucune session cloud. Une configuration compatible existante peut passer au local via **Reconfigurer** : les identifiants des entités sont conservés, mais les identifiants cloud sont retirés de la configuration active après confirmation. La latence mesure une requête complète, pas un ping. Actualiser le spa demande uniquement une lecture. Une commande locale dont l’état est déjà confirmé n’est pas renvoyée.
 
 ## Aide
 

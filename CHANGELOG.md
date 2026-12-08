@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 — stable account-free LAN setup
+
+- Promote account-free setup from beta after regression and live read-only testing.
+- Verify exact MAC and model before every local status read and control, for account-based and account-free entries.
+- Use native HA options reload; avoid duplicate reloads during reconfiguration. Allow LAN-only address changes without asking to remove credentials again.
+- Serialize polling and command transactions; block control after uncertain writes until fresh data arrives, and when the spa is explicitly offline. Skip redundant local writes when fresh status already matches.
+- Coalesce manual refresh requests; preserve all entity IDs and both languages.
+- Correct outdated protocol documentation and keep model limitations explicit.
+
 ## 0.2.0-beta.1 — account-free LAN setup
 
 - New local setup without a Bestway account, with automatic discovery or private IPv4 address.

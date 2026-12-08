@@ -86,7 +86,7 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cloud_confirm_and_no_replay(self):
         api=Mock(is_local=False);api.set_state=AsyncMock(return_value={'code':200})
-        coord=NS(api=api, data={'filter_state':2},last_update_success=True)
+        coord=NS(api=api, data={'filter_state':2},last_update_success=True,io_lock=asyncio.Lock(),_mark_command_uncertain=Mock())
         coord.async_refresh=AsyncMock()
         with patch('custom_components.spalink_bestway.coordinator.asyncio.sleep',new_callable=AsyncMock):
             with self.assertRaises(HomeAssistantError):await SpaLinkCoordinator._async_command_locked(coord,'filter_state',0)
@@ -98,14 +98,14 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_local_metrics_preserved(self):
         api=Mock(is_local=True);api.set_state=AsyncMock(return_value={'filter_state':0})
-        c=NS(api=api,data={'latency_ms':43,'last_successful_poll':'stamp'},transport='LAN (Gizwits)',async_set_updated_data=Mock())
+        c=NS(api=api,data={'latency_ms':43,'last_successful_poll':'stamp'},transport='LAN (Gizwits)',async_set_updated_data=Mock(),io_lock=asyncio.Lock(),last_update_success=True)
         await SpaLinkCoordinator._async_command_locked(c,'filter_state',0)
         c.async_set_updated_data.assert_called_once_with({'filter_state':0,'latency_ms':43,'last_successful_poll':'stamp','connect_type':'LAN (Gizwits)'})
 
     async def test_poll_and_diagnostics(self):
         api=Mock();api.get_status=AsyncMock(return_value={'power_state':1,'error_code':0,'mac':'private','token':'private'})
         c=NS(api=api,transport='Cloud (Bestway Connect)')
-        data=await SpaLinkCoordinator._async_update_data(c)
+        data=await SpaLinkCoordinator._async_poll_locked(c)
         self.assertGreaterEqual(data['latency_ms'],0);self.assertIsNotNone(data['last_successful_poll'])
         coord=Mock(data=data,last_update_success=True,transport=c.transport)
         sensor=SpaLinkDiagnosticSensor(coord,'entry','is_online')
@@ -259,3 +259,88 @@ class HomeAssistantTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual({str(k) for k in form['data_schema'].schema},{'scan_interval'})
             result=await flow.async_step_init({'scan_interval':15,'use_local_lan':False,'cloud_read_only_fallback':True})
         self.assertEqual(result['data'],{'scan_interval':15,'use_local_lan':True,'cloud_read_only_fallback':False})
+
+    async def test_control_error_blocks_next_write_until_poll(self):
+        api=Mock(is_local=True,prefers_lan=False,control_available=True)
+        api.set_state=AsyncMock(return_value=False)
+        coord=NS(api=api,io_lock=asyncio.Lock(),last_update_success=True)
+        coord._mark_command_uncertain=lambda:SpaLinkCoordinator._mark_command_uncertain(coord)
+        coord.async_set_update_error=Mock(side_effect=lambda err:setattr(coord,'last_update_success',False))
+        with self.assertRaises(HomeAssistantError):await SpaLinkCoordinator._async_command_locked(coord,'filter_state',1)
+        self.assertFalse(coord.last_update_success)
+        with self.assertRaises(HomeAssistantError):await SpaLinkCoordinator._async_command_locked(coord,'filter_state',1)
+        api.set_state.assert_awaited_once()
+
+    async def test_unconfirmed_adaptive_write_disables_control(self):
+        local=Mock(get_status=AsyncMock(return_value={'power_state':1}),set_state=AsyncMock(return_value=False))
+        cloud=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY,get_status=AsyncMock(),set_state=AsyncMock())
+        api=PreferredLanAPI(local,cloud);await api.get_status()
+        self.assertFalse(await api.set_state('filter_state',1));self.assertFalse(api.control_available)
+        with self.assertRaises(BestwayLocalError):await api.set_state('filter_state',1)
+        local.set_state.assert_awaited_once();cloud.set_state.assert_not_awaited()
+        await api.get_status();self.assertTrue(api.control_available)
+
+    async def test_poll_cannot_overlap_write(self):
+        api=Mock(is_local=True,prefers_lan=False,control_available=True)
+        started=asyncio.Event();resume=asyncio.Event()
+        async def write(*args):
+            started.set();await resume.wait();return {'filter_state':1}
+        api.set_state=AsyncMock(side_effect=write);api.get_status=AsyncMock(return_value={'power_state':1,'filter_state':1})
+        coord=NS(api=api,io_lock=asyncio.Lock(),last_update_success=True,data={},transport='LAN (Gizwits)',async_set_updated_data=Mock())
+        coord._async_poll_locked=lambda:SpaLinkCoordinator._async_poll_locked(coord)
+        task=asyncio.create_task(SpaLinkCoordinator._async_command_locked(coord,'filter_state',1))
+        await started.wait();poll=asyncio.create_task(SpaLinkCoordinator._async_update_data(coord));await asyncio.sleep(0)
+        api.get_status.assert_not_awaited();resume.set();await task;await poll
+        api.get_status.assert_awaited_once()
+
+    async def test_account_lan_uses_exact_identity(self):
+        from homeassistant.exceptions import ConfigEntryNotReady
+        entry=NS(data={'auth_method':'account','mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY},options={'use_local_lan':True})
+        coord=Mock();coord.async_config_entry_first_refresh=AsyncMock(side_effect=ConfigEntryNotReady('test stop'))
+        with patch.object(integration.network,'async_get_adapters',new_callable=AsyncMock,return_value=[]), patch.object(integration,'async_get_clientsession',return_value=Mock()), patch.object(integration,'BestwayAccountAPI',return_value=Mock(product_key=HYDROJET_PRO_PRODUCT_KEY)), patch.object(integration,'BestwayLocalAPI') as local, patch.object(integration,'SpaLinkCoordinator',return_value=coord):
+            with self.assertRaises(ConfigEntryNotReady):await integration.async_setup_entry(Mock(),entry)
+        local.assert_called_once_with(entry.data,broadcasts=['255.255.255.255'],require_identity=True)
+
+    async def test_local_reconfigure_without_credential_confirmation(self):
+        flow=ConfigFlow();device={'mac':'001122334455','product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.3'}
+        entry=NS(data={'auth_method':'local',**device,'local_ip':'192.168.10.2'},options={},unique_id=device['mac'])
+        flow._get_reconfigure_entry=Mock(return_value=entry);flow._discover_local=AsyncMock(return_value=[device]);flow._verify_local=AsyncMock()
+        flow.async_show_form=Mock(side_effect=lambda **k:k);flow.async_update_reload_and_abort=Mock(side_effect=lambda *a,**k:k)
+        flow.async_set_unique_id=AsyncMock();flow._abort_if_unique_id_mismatch=Mock()
+        form=await flow.async_step_reconfigure();self.assertEqual(form['step_id'],'reconfigure_local')
+        self.assertEqual({str(k) for k in form['data_schema'].schema},{'local_ip'})
+        result=await flow.async_step_reconfigure_local({'local_ip':'192.168.10.3'});self.assertEqual(result['data']['local_ip'],'192.168.10.3')
+
+    async def test_real_config_entry_conversion(self):
+        """Run HA's actual reconfigure helper, with a temporary entry and no real credentials."""
+        from homeassistant.core import HomeAssistant
+        from homeassistant import config_entries
+        from types import MappingProxyType
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as directory:
+            hass=HomeAssistant(directory)
+            hass.config_entries=config_entries.ConfigEntries(hass,{})
+            mac='001122334455';device={'mac':mac,'product_key':HYDROJET_PRO_PRODUCT_KEY,'local_ip':'192.168.10.2'}
+            entry=config_entries.ConfigEntry(domain=integration.DOMAIN,data={'auth_method':'account','email':'test@example.invalid','password':'test-only','region':'EU',**device},options={'scan_interval':30},source='user',title='Spa test',unique_id=mac,version=3,minor_version=1,discovery_keys=MappingProxyType({}),subentries_data=None,pref_disable_new_entities=False,pref_disable_polling=False)
+            hass.config_entries._entries[entry.entry_id]=entry
+            entry_id=entry.entry_id
+            flow=ConfigFlow();flow.hass=hass;flow.handler=integration.DOMAIN;flow.flow_id='test-flow';flow.context={'source':'reconfigure','entry_id':entry_id}
+            flow._discover_local=AsyncMock(return_value=[device]);flow._verify_local=AsyncMock()
+            with patch.object(hass.config_entries,'async_schedule_reload') as reload, patch.object(hass.config_entries,'_async_schedule_save'):
+                result=await flow.async_step_reconfigure({'confirm_local_only':True})
+            self.assertEqual(result['type'],'abort');self.assertEqual(result['reason'],'reconfigure_successful')
+            self.assertEqual(entry.entry_id,entry_id);self.assertEqual(entry.unique_id,mac)
+            self.assertEqual(dict(entry.data),{'auth_method':'local',**device,'use_local_lan':True})
+            self.assertEqual(dict(entry.options),{'scan_interval':30,'use_local_lan':True,'cloud_read_only_fallback':False})
+            reload.assert_called_once_with(entry_id)
+
+    async def test_explicit_offline_prevents_cloud_write(self):
+        from custom_components.spalink_bestway.coordinator import controls_available
+        api=Mock(is_local=False,control_available=True)
+        api.set_state=AsyncMock()
+        coord=NS(api=api,io_lock=asyncio.Lock(),last_update_success=True,data={"is_online":False,"filter_state":0})
+        self.assertFalse(controls_available(coord))
+        with self.assertRaises(HomeAssistantError):await SpaLinkCoordinator._async_command_locked(coord,"filter_state",1)
+        api.set_state.assert_not_awaited()
+        coord.data["is_online"]=None
+        self.assertTrue(controls_available(coord))

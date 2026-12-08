@@ -117,6 +117,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(self, user_input=None):
         """Convert the same spa to LAN-only or update its IP, preserving entry IDs."""
         entry = self._get_reconfigure_entry()
+        already_local = entry.data.get(CONF_AUTH_METHOD) == AUTH_LOCAL
         expected = normalize_mac(entry.data.get(CONF_MAC))
         if not expected or not supports_local_lan(entry.data.get(CONF_PRODUCT_KEY)):
             return self.async_abort(reason="lan_unsupported")
@@ -126,7 +127,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             host = local_address(raw) if raw else None
             if raw and not host:
                 errors[CONF_LOCAL_IP] = "invalid_local_ip"
-            elif not user_input.get("confirm_local_only"):
+            elif not already_local and not user_input.get("confirm_local_only"):
                 errors["base"] = "local_confirmation_required"
             else:
                 try:
@@ -145,10 +146,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         await self.async_set_unique_id(entry.unique_id)
                         self._abort_if_unique_id_mismatch()
                     return self.async_update_reload_and_abort(entry, data=self._local_data(device), options=options)
-        return self.async_show_form(step_id="reconfigure", data_schema=vol.Schema({
-            vol.Optional(CONF_LOCAL_IP, default=entry.data.get(CONF_LOCAL_IP, "")): str,
-            vol.Required("confirm_local_only", default=False): bool,
-        }), errors=errors)
+        fields = {vol.Optional(CONF_LOCAL_IP, default=entry.data.get(CONF_LOCAL_IP, "")): str}
+        if not already_local:
+            fields[vol.Required("confirm_local_only", default=False)] = bool
+        return self.async_show_form(step_id="reconfigure_local" if already_local else "reconfigure", data_schema=vol.Schema(fields), errors=errors)
+
+    async def async_step_reconfigure_local(self, user_input=None):
+        return await self.async_step_reconfigure(user_input)
 
     # ------------------------------------------------------------ account
 
@@ -260,7 +264,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 CONF_REGION: entry.data[CONF_REGION],
             }
             devices, error = await self._login_and_list(account)
-            if not error and not any(str(device.get("mac", "")).casefold() == str(entry.data.get(CONF_MAC, "")).casefold() and str(device.get("product_key", "")).casefold() == str(entry.data.get(CONF_PRODUCT_KEY, "")).casefold() for device in devices):
+            if not error and not any(normalize_mac(device.get("mac")) is not None and normalize_mac(device.get("mac")) == normalize_mac(entry.data.get(CONF_MAC)) and str(device.get("product_key", "")).casefold() == str(entry.data.get(CONF_PRODUCT_KEY, "")).casefold() for device in devices):
                 error = "spa_not_found"
             if error:
                 errors["base"] = error
@@ -307,7 +311,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="legacy", data_schema=schema, errors=errors)
 
 
-class BestwaySpaOptionsFlow(config_entries.OptionsFlow):
+class BestwaySpaOptionsFlow(config_entries.OptionsFlowWithReload):
     """Options flow to enable the experimental model-specific LAN backend."""
 
     async def async_step_init(self, user_input=None):

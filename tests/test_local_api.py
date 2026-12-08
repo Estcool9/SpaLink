@@ -92,3 +92,41 @@ class HydrojetProPacketTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class WriteSafetyTests(unittest.TestCase):
+    def test_unchanged_state_never_transmits_control_packet(self):
+        from unittest.mock import Mock
+        raw=bytearray(45)
+        raw[0]=3;raw[1]=35;raw[2]=0;raw[3]=2;raw[4]=40;raw[5]=0;raw[38]=33
+        for key,value in (('power_state',1),('temperature_setting',35),('heater_state',0),('filter_state',1),('wave_state',40),('hydrojet_state',0)):
+            with self.subTest(key=key):
+                api=BestwayLocalAPI({'mac':'001122334455'})
+                sock=Mock();api._connect_and_login=Mock(return_value=sock);api._read_raw_status=Mock(return_value=bytes(raw))
+                result=api._set_state_sync(key,value)
+                self.assertIsInstance(result,dict)
+                sock.sendall.assert_not_called();sock.close.assert_called_once()
+
+    def test_changed_state_transmits_exactly_one_control_packet(self):
+        import struct
+        from unittest.mock import Mock,patch
+        api=BestwayLocalAPI({'mac':'001122334455'})
+        raw=bytearray(45);raw[0]=3;raw[1]=35;raw[38]=33
+        updated=bytearray(raw);updated[3]=2
+        sock=Mock();api._connect_and_login=Mock(return_value=sock)
+        api._read_raw_status=Mock(side_effect=[bytes(raw),bytes(updated)])
+        api._recv_frame=Mock(return_value=(0x0094,struct.pack('!I',(api._sequence+1)&0xffffffff)))
+        with patch.object(MODULE.time,'sleep'):
+            result=api._set_state_sync('filter_state',1)
+        self.assertEqual(result['filter_state'],2)
+        sock.sendall.assert_called_once();sock.close.assert_called_once()
+
+    def test_lost_ack_never_replays_write(self):
+        import socket
+        from unittest.mock import Mock
+        api=BestwayLocalAPI({'mac':'001122334455'})
+        raw=bytearray(45);raw[0]=3;raw[1]=35;raw[38]=33
+        sock=Mock();api._connect_and_login=Mock(return_value=sock)
+        api._read_raw_status=Mock(return_value=bytes(raw));api._recv_frame=Mock(side_effect=socket.timeout())
+        with self.assertRaises(MODULE.BestwayLocalError):
+            api._set_state_sync('filter_state',1)
+        sock.sendall.assert_called_once();sock.close.assert_called_once()

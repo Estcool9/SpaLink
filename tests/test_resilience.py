@@ -91,3 +91,10 @@ class RegressionTests(unittest.TestCase):
         self.assertTrue(api._get_status_sync()['is_online'])
         api._read_info.assert_called_once()
         self.assertEqual(api._connect_and_login.call_count,3)
+
+    def test_explicit_cloud_offline_and_unknown(self):
+        for value in (False,0,"0","offline","false"):
+            self.assertIs(cloud.normalize_shadow({"power_state":1,"is_online":value})["is_online"],False)
+            self.assertIs(cloud.normalize_shadow({"Tnow":34,"is_online":value})["is_online"],False)
+        self.assertIsNone(cloud.normalize_shadow({"Tnow":34})["is_online"])
+        self.assertIsNone(cloud.normalize_shadow({"power_state":1,"ConnectType":"wifi"})["is_online"])

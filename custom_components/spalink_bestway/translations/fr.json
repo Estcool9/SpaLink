@@ -71,6 +71,13 @@
           "local_ip": "Adresse IPv4 du spa (facultative)",
           "confirm_local_only": "Confirmer le mode local sans compte"
         }
+      },
+      "reconfigure_local": {
+        "title": "Modifier la connexion locale",
+        "description": "Indiquez la nouvelle adresse IP du même spa, ou laissez vide pour la découverte. Aucun compte n’est nécessaire.",
+        "data": {
+          "local_ip": "Adresse IPv4 du spa (facultative)"
+        }
       }
     },
     "error": {
@@ -183,6 +190,9 @@
     },
     "unsupported_hvac_mode": {
       "message": "Mode de chauffage non pris en charge."
+    },
+    "control_unavailable": {
+      "message": "Le contrôle est indisponible. Actualisez le spa et attendez la reconnexion."
     }
   }
 }

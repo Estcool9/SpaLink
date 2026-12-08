@@ -76,7 +76,11 @@ class PreferredLanAPI:
                 raise BestwayLocalError("LAN unavailable; commands blocked during cloud fallback")
             # Never switch backend or retry after an uncertain command.
             try:
-                return await self.local.set_state(key, value)
+                result = await self.local.set_state(key, value)
+                if not isinstance(result, dict):
+                    self._active_local = False
+                    self._cloud_available = False
+                return result
             except (BestwayLocalError, OSError):
                 self._active_local = False
                 self._cloud_available = False
