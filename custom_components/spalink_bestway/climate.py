@@ -7,6 +7,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.loader import async_get_integration
 
+from .coordinator import controls_available
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
 
     @property
     def available(self):
-        return super().available and getattr(self._api, "control_available", True)
+        return super().available and controls_available(self.coordinator)
 
     @property
     def device_info(self):
@@ -55,15 +56,15 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
 
     @property
     def native_current_temperature(self):
-        return self.coordinator.data.get("water_temperature")
+        return (self.coordinator.data or {}).get("water_temperature")
 
     @property
     def native_target_temperature(self):
-        return self.coordinator.data.get("temperature_setting")
+        return (self.coordinator.data or {}).get("temperature_setting")
 
     @property
     def native_temperature_unit(self):
-        unit_code = self.coordinator.data.get("temperature_unit", 1)
+        unit_code = (self.coordinator.data or {}).get("temperature_unit", 1)
         return (
             UnitOfTemperature.FAHRENHEIT
             if unit_code == 0
@@ -72,18 +73,18 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
 
     @property
     def min_temp(self):
-        unit_code = self.coordinator.data.get("temperature_unit", 1)
+        unit_code = (self.coordinator.data or {}).get("temperature_unit", 1)
         return 68 if unit_code == 0 else 20
 
     @property
     def max_temp(self):
-        unit_code = self.coordinator.data.get("temperature_unit", 1)
+        unit_code = (self.coordinator.data or {}).get("temperature_unit", 1)
         return 104 if unit_code == 0 else 40
 
     @property
     def hvac_mode(self):
-        heater_state = self.coordinator.data.get("heater_state")
-        power_state = self.coordinator.data.get("power_state")
+        heater_state = (self.coordinator.data or {}).get("heater_state")
+        power_state = (self.coordinator.data or {}).get("power_state")
         _LOGGER.debug("Heater state: %s, Power state: %s", heater_state, power_state)
 
         if heater_state is None or power_state is None:
@@ -101,7 +102,7 @@ class BestwaySpaThermostat(CoordinatorEntity, ClimateEntity):
     def hvac_action(self):
         """Expose target-reached separately from active heating."""
         mode = self.hvac_mode
-        state = self.coordinator.data.get("heater_state")
+        state = (self.coordinator.data or {}).get("heater_state")
         if mode is None:
             return None
         if mode == HVACMode.OFF:

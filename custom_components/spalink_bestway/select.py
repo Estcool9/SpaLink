@@ -3,6 +3,7 @@ import logging
 from homeassistant.components.select import SelectEntity
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from .coordinator import controls_available
 from .const import DOMAIN, supports_local_lan
 
 _LOGGER = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ class BestwaySpaBubbleSelect(CoordinatorEntity, SelectEntity):
 
     @property
     def available(self):
-        return super().available and getattr(self._api, "control_available", True)
+        return super().available and controls_available(self.coordinator)
 
     @property
     def device_info(self):

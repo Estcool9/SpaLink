@@ -38,7 +38,7 @@ class BestwayLocalAPI:
         self._mac = bytes.fromhex(mac_hex)
         self._configured_ip = config.get("local_ip")
         self._require_identity = require_identity
-        self._product_key = config.get("product_key")
+        self._product_key = str(config.get("product_key") or "").lower()
         self._broadcasts = tuple(broadcasts or ("192.168.255.255", "255.255.255.255"))
         self._host: str | None = None if require_identity else self._configured_ip
         self._info: dict[str, str] = {}
@@ -92,11 +92,13 @@ class BestwayLocalAPI:
             return str(self._host)
 
         if self._require_identity:
-            from .discovery import discover_devices
+            from .discovery import discover_devices, local_address
             targets = self._broadcasts
             # Try the last known address as well as enabled subnet broadcasts.
-            if self._configured_ip:
+            if local_address(self._configured_ip):
                 targets = (self._configured_ip, *targets)
+            if not self._product_key:
+                raise BestwayLocalError("Missing local model identity")
             matches = discover_devices(targets, mac=self._mac.hex(), product_key=self._product_key)
             if not matches:
                 raise BestwayLocalError("The configured spa identity was not found on the LAN")
@@ -229,6 +231,8 @@ class BestwayLocalAPI:
             for attempt in range(3):
                 sock = None
                 try:
+                    if self._require_identity:
+                        self._host = None
                     sock = self._connect_and_login()
                     # Optional firmware metadata must not prevent status polling.
                     if not self._info_attempted:
@@ -323,6 +327,9 @@ class BestwayLocalAPI:
                 raw = self._read_raw_status(sock)
                 before = self._normalise(raw).get(key)
                 attr_id, values = self._encode_value(key, value, raw)
+                # A freshly read matching state needs no actuator command.
+                if self._verify(key, value, self._normalise(raw)):
+                    return self._normalise(raw)
                 _LOGGER.debug("Sending Hydrojet Pro LAN command %s: %r -> %r", key, before, value)
                 attr_flags = (1 << attr_id).to_bytes(4, "big")
                 p0 = b"\x01" + attr_flags + bytes(values)
@@ -345,8 +352,11 @@ class BestwayLocalAPI:
                 latest: dict[str, Any] = {}
                 # Some controllers acknowledge the packet before the datapoint
                 # appears in their status payload. Poll for up to five seconds.
-                for _ in range(10):
+                verify_deadline = time.monotonic() + 5
+                while time.monotonic() < verify_deadline:
                     time.sleep(0.5)
+                    if time.monotonic() >= verify_deadline:
+                        break
                     latest = self._normalise(self._read_raw_status(sock))
                     if self._verify(key, value, latest):
                         _LOGGER.debug(

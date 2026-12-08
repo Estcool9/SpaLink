@@ -21,7 +21,7 @@ Control your Bestway spa from Home Assistant — no Bestway account needed on su
 
 - One device per spa, with stable entity IDs and English/French translations.
 - Account-free local discovery or manual IP setup for the validated Hydrojet Pro.
-- LAN-first, automatic reconnection and confirmed commands. No automatic replay of uncertain writes.
+- LAN-first, identity-checked reads and writes, automatic reconnection and confirmed commands. No automatic replay of uncertain writes.
 - Adjustable polling and optional read-only cloud fallback.
 
 ## Compatibility
@@ -36,7 +36,7 @@ Home Assistant **2026.11+**. The spa must already be connected to Wi-Fi. Only ac
 
 ## Install
 
-1. Open **Settings → Marketplace → Add from link** and enter `https://github.com/Estcool9/SpaLink`. Install the latest release (enable prereleases for the 0.2.0 beta).
+1. Open **Settings → Marketplace → Add from link** and enter `https://github.com/Estcool9/SpaLink`. Install the latest stable release.
 2. Open **Settings → Devices & services → Add integration → SpaLink for Bestway**.
 3. Select **Local network (no Bestway account)** for a supported Hydrojet Pro, or sign in with Bestway Connect for cloud-compatible devices.
 4. Discover the spa or enter its private IPv4 address, then confirm the detected device.
@@ -45,7 +45,7 @@ For HACS, add the same URL as a custom integration repository. Default catalog i
 
 ## Configure
 
-Open the integration's **Configure** dialog to change the polling interval (15–120 s for LAN; 30–120 s for cloud) or the connection settings. The default is 30 s LAN / 60 s cloud. With LAN selected, the spa automatically reconnects; optional cloud fallback is read-only and controls stay unavailable until local communication recovers. Account-free mode never creates a cloud session. Existing compatible entries can switch via **Reconfigure** after explicit confirmation; this keeps their entity IDs but removes cloud credentials from the active entry. Latency measures a full status request, not network ping.
+Open the integration's **Configure** dialog to change the polling interval (15–120 s for LAN; 30–120 s for cloud) or the connection settings. The default is 30 s LAN / 60 s cloud. With LAN selected, the spa automatically reconnects; optional cloud fallback is read-only and controls stay unavailable until local communication recovers. Account-free mode never creates a cloud session. Existing compatible entries can switch via **Reconfigure** after explicit confirmation; this keeps their entity IDs but removes cloud credentials from the active entry. Latency measures a full status request, not network ping. Refresh spa status requests a read only. A matching local state avoids a redundant actuator command.
 
 ## Help
 

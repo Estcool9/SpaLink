@@ -71,6 +71,13 @@
           "local_ip": "Spa IPv4 address (optional)",
           "confirm_local_only": "Confirm LAN-only mode"
         }
+      },
+      "reconfigure_local": {
+        "title": "Update local connection",
+        "description": "Enter the new IP address of the same spa, or leave blank for discovery. No account is required.",
+        "data": {
+          "local_ip": "Spa IPv4 address (optional)"
+        }
       }
     },
     "error": {
@@ -183,6 +190,9 @@
     },
     "unsupported_hvac_mode": {
       "message": "Unsupported heating mode."
+    },
+    "control_unavailable": {
+      "message": "Control is unavailable. Refresh the spa and wait for reconnection."
     }
   }
 }
