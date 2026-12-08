@@ -46,6 +46,10 @@ Avec HACS, ajoutez la même URL comme dépôt personnalisé de type Intégration
 
 Dans **Configurer**, choisissez la fréquence d'actualisation (15 à 120 s en LAN ; 30 à 120 s en cloud) et les options de connexion. Par défaut : 30 s en LAN, 60 s en cloud. En cas de panne LAN, le secours cloud facultatif est en lecture seule : les commandes restent indisponibles jusqu'à la reconnexion locale. Le mode sans compte ne crée aucune session cloud. Une configuration compatible existante peut passer au local via **Reconfigurer** : les identifiants des entités sont conservés, mais les identifiants cloud sont retirés de la configuration active après confirmation. La latence mesure une requête complète, pas un ping. Actualiser le spa demande uniquement une lecture. Une commande locale dont l’état est déjà confirmé n’est pas renvoyée.
 
+## Développement
+
+[Feuille de route](ROADMAP.md) · [Contribuer](CONTRIBUTING.md) · [Consignes pour les agents](AGENTS.md) · [Architecture](docs/ARCHITECTURE.md)
+
 ## Aide
 
 - [Dépannage et migration](docs/USER_GUIDE.md#français)

@@ -1,0 +1,40 @@
+name: Device compatibility request
+description: Request support for a model or firmware without guessing its protocol.
+title: "[Model]: "
+body:
+  - type: markdown
+    attributes:
+      value: "Only the validated Hydrojet Pro LAN product family is currently supported locally. Do not share device MACs, credentials, private URLs/IPs or raw captures. Do not perform unsafe tests."
+  - type: input
+    id: model
+    attributes:
+      label: Exact model and approximate model year
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Controller firmware and public product-family identifier (if known)
+  - type: input
+    id: versions
+    attributes:
+      label: SpaLink and Home Assistant versions
+  - type: textarea
+    id: capabilities
+    attributes:
+      label: Available controls and current integration behavior
+      description: Describe power, heating, filter, bubbles, Hydrojet or other actual features; distinguish read-only observations from physical confirmation.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized evidence and relevant public references
+      description: Existing integration links, redacted diagnostic data, read-only discovery result if already available.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy and safety
+      options:
+        - label: I removed private identifiers and credentials from this report.
+          required: true

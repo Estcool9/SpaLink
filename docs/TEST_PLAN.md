@@ -1,40 +1,41 @@
-# Hydrojet Pro hardware validation checklist
+# SpaLink validation plan
 
-## Automated checks
+Reviewed against v0.2.0 (2026-12-08). This document separates test evidence from proposed hardware checks. See [contributing](../CONTRIBUTING.md) for runnable commands.
 
-Run from the repository root:
+## Automated release gates
 
-```bash
-python -m unittest discover -s tests -v
-python -m compileall -q custom_components/spalink_bestway
-```
+- Protocol and discovery parser tests: valid and malformed frames, exact product identity, input validation, ACK/read-back behavior.
+- Resilience tests: bounded read attempts, uncertain writes not replayed, no-op control packets avoided, cloud state normalization.
+- HA runtime tests: config-entry conversion with synthetic credentials, migration and stable identity, polling/command coordination, availability, fallback/recovery, translation parity, diagnostics.
+- Compile and validate via Hassfest and HACS. Run the entire suite in the real HA runtime; HA-dependent skips outside HA are not full validation.
 
-The unit tests cover frame construction, packet-v4 status decoding, value encoding and read-back comparisons. They do not emulate the spa firmware.
+## Evidence at the v0.2.0 release
 
-## Hardware checks (one control at a time)
+| Check | Evidence |
+| --- | --- |
+| Automated runtime tests | 59 passed in HA 2026.12.0; see [release validation](https://github.com/Estcool9/SpaLink/actions/runs/48013159490) |
+| HACS / Hassfest | Passed in the same release workflow |
+| Real Hydrojet Pro discovery and status reads | 5/5 read-only requests, 626/828/984/832/830 ms; one controller; median 830 ms |
+| Account-free setup | Real local reads without a cloud client; HA config-entry conversion exercised in an isolated synthetic entry test |
+| Production account-to-local conversion | Not independently verified for v0.2.0 |
+| Physical commands on hardware | Not independently revalidated for v0.2.0; simulated command tests passed |
+| Internet interruption, DHCP change, multiple spa hardware | Simulated where covered; real network/multi-device verification outstanding |
+| Other models/firmware | Not established by this release |
 
-Record the timestamp, requested value, ACK result, read-back value, and the Home Assistant state for each test. Keep the spa filled and operated only according to its manual.
+Historical controller reports are not proof for a new build. Do not mark future release checks complete by copying this table.
 
-1. Read-only: confirm `is_online`, water temperature, target temperature, firmware sensors and `LAN (Gizwits)` connection type.
-2. Power: request one transition, wait for the state to settle, then verify the app and Home Assistant agree.
-3. Filter: test ON and OFF, noting any automatic cycle or delayed transition.
-4. Bubbles: test `L1`, `L2`, then `Off` and confirm the numeric wave datapoint.
-5. Hydrojet: test ON and OFF and check both app and HA states.
-6. Heater: only test when the spa is filled and all operating conditions from the manufacturer's manual are met; verify the heating phase state rather than assuming it is a simple boolean.
-7. Repeat a single transition several times while debug logging is enabled to identify state oscillation and timing.
-8. Climate UI: confirm the thermostat exposes whole-degree increments only on the local Hydrojet Pro connection.
+## Optional owner-supervised hardware checklist
 
-Do not batch all actuators together. Stop a test if the spa reports a fault or behaves unexpectedly.
+Only with explicit owner authorization, a correctly installed/filled spa, and the manufacturer's operating conditions. Never automate live actuator testing in public CI or use private user data as fixtures. Prefer read-only verification; stop immediately on fault/unexpected behavior. Record release/commit, model and firmware, result and sanitized evidence. Do not expose private addresses, MACs, passcodes or raw captures.
 
-## Known validation status
+- [ ] Discover the exact supported model; verify a read-only status, climate water/setpoint temperatures, connection, error code and last sync.
+- [ ] Verify manual refresh is a read, not an actuator operation. Check EN/FR labels and the single device with the expected supported entities.
+- [ ] Separately verify an approved account-free setup or reconfigure on a backup/test installation; retain entry/device/entity identity. Verify no cloud requests from local-only mode.
+- [ ] If explicitly authorized, observe recovery after a controlled network interruption and address change; verify no blind write or cloud write fallback.
+- [ ] If explicitly authorized and safe, verify each supported physical control individually (power, filtration, Hydrojet, bubbles off/medium/high, heating and target temperature), with matching controller read-back. Do not run all actuators together or override safety limits. Restore prior state only when safe and approved.
+- [ ] Observe visual state synchronization and whole-degree thermostat increments on the validated model; no redundant Number entity.
+- [ ] Test a second model or firmware only through the capability/model validation process in [ROADMAP.md](../ROADMAP.md).
 
-- [x] LAN discovery/login/status read on one Hydrojet Pro controller.
-- [x] Correct initial status and firmware identification.
-- [x] No-op write, command ACK and read-back check for power, heater, filter, bubbles, hydrojet and target temperature.
-- [x] Owner tested the controls on the spa and reports that the physical functions work.
-- [x] State-sync fix deployed: a confirmed write now publishes the exact read-back snapshot without immediately polling again.
-- [x] Home Assistant live attributes verified: Climate `target_temp_step = 1`, Number `step = 1`.
-- [x] Climate deprecation warnings checked and absent after the native API migration.
-- [ ] Owner confirmation that the ON → OFF → ON visual flicker is gone after the state-sync deployment.
-- [ ] Owner confirmation that the thermostat card visually moves in 1 °C increments.
-- [ ] Compatibility check against a second Hydrojet Pro controller/firmware revision.
+## Required PR evidence
+
+Include test commands, actual pass/fail/skip counts, runtime versions, CI link, hardware versus simulated evidence, migration impact and rollback. For timing changes include repeatable latency/failure measurements (sample count, min/median/p95/max); do not infer a benchmark from one sample.
